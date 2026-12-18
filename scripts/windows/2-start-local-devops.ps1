@@ -18,6 +18,20 @@ New-Item -ItemType Directory -Force $env:MINIKUBE_HOME | Out-Null
 
 function Step($t) { Write-Host ""; Write-Host "== $t" -ForegroundColor Cyan }
 
+Step "Installing per-user tools if missing (kubectl, Helm)"
+foreach ($t in @(@{ cmd = "kubectl"; id = "Kubernetes.kubectl" }, @{ cmd = "helm"; id = "Helm.Helm" })) {
+    if (-not (Get-Command $t.cmd -ErrorAction SilentlyContinue)) {
+        winget install --id $t.id -e --silent --scope user --accept-package-agreements --accept-source-agreements
+    }
+}
+$env:Path = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User")
+# Docker Desktop ships kubectl too; use it if winget's copy is not on PATH yet
+if (-not (Get-Command kubectl -ErrorAction SilentlyContinue)) {
+    $env:Path += ";D:\DevTools\DockerDesktop\resources\bin;C:\Program Files\Docker\Docker\resources\bin"
+}
+$links = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links"
+if (Test-Path $links) { $env:Path += ";$links" }
+
 Step "Checking tools"
 foreach ($c in "docker","minikube","kubectl","helm","git") {
     if (Get-Command $c -ErrorAction SilentlyContinue) { Write-Host "  ok  $c" } else { Write-Host "  MISSING $c (run 1-install-tools.ps1)" -ForegroundColor Red; $missing = $true }
