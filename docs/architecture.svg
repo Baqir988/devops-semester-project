@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 860" width="1400" height="860" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>
+<rect width="1400" height="860" fill="#ffffff"/>
+<text x="700.0" y="38" text-anchor="middle" font-size="24" font-weight="800" fill="#0f172a">Hackathon 3-tier app: DevOps architecture</text>
+<rect x="30" y="80" width="170" height="80" rx="10" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+<text x="115.0" y="104" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">Developer</text>
+<text x="115.0" y="126" text-anchor="middle" font-size="12.5" fill="#334155">git push / pull request</text>
+<rect x="250" y="80" width="200" height="80" rx="10" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+<text x="350.0" y="104" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">GitHub</text>
+<text x="350.0" y="126" text-anchor="middle" font-size="12.5" fill="#334155">main · dev · feature/*</text>
+<text x="350.0" y="144" text-anchor="middle" font-size="12.5" fill="#334155">PRs + code review</text>
+<line x1="200" y1="120" x2="250" y2="120" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+<rect x="500" y="62" width="870" height="200" rx="14" fill="#7c3aed" fill-opacity="0.07" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="514" y="84" font-size="14" font-weight="700" fill="#7c3aed">CI/CD: GitHub Actions (cloud) and Jenkins (local), same stages</text>
+<rect x="515" y="100" width="108" height="80" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="569.0" y="124" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">1 Checkout</text>
+<rect x="636" y="100" width="108" height="80" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="690.0" y="124" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">2 SonarQube</text>
+<text x="690.0" y="146" text-anchor="middle" font-size="12.5" fill="#334155">code scan</text>
+<line x1="623" y1="133" x2="636" y2="133" stroke="#7c3aed" stroke-width="2" marker-end="url(#a)"/>
+<rect x="757" y="100" width="108" height="80" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="811.0" y="124" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">3 Build</text>
+<text x="811.0" y="146" text-anchor="middle" font-size="12.5" fill="#334155">Docker images</text>
+<line x1="744" y1="133" x2="757" y2="133" stroke="#7c3aed" stroke-width="2" marker-end="url(#a)"/>
+<rect x="878" y="100" width="108" height="80" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="932.0" y="124" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">4 Test</text>
+<text x="932.0" y="146" text-anchor="middle" font-size="12.5" fill="#334155">Playwright,</text><text x="932" y="164" text-anchor="middle" font-size="12.5" fill="#334155">Selenium</text>
+<line x1="865" y1="133" x2="878" y2="133" stroke="#7c3aed" stroke-width="2" marker-end="url(#a)"/>
+<rect x="999" y="100" width="108" height="80" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="1053.0" y="124" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">5 Trivy</text>
+<text x="1053.0" y="146" text-anchor="middle" font-size="12.5" fill="#334155">image scan</text>
+<line x1="986" y1="133" x2="999" y2="133" stroke="#7c3aed" stroke-width="2" marker-end="url(#a)"/>
+<rect x="1120" y="100" width="108" height="80" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="1174.0" y="124" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">6 Push</text>
+<text x="1174.0" y="146" text-anchor="middle" font-size="12.5" fill="#334155">ECR,</text><text x="1174" y="164" text-anchor="middle" font-size="12.5" fill="#334155">Docker Hub</text>
+<line x1="1107" y1="133" x2="1120" y2="133" stroke="#7c3aed" stroke-width="2" marker-end="url(#a)"/>
+<rect x="1241" y="100" width="108" height="80" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="1295.0" y="124" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">7 Deploy</text>
+<text x="1295.0" y="146" text-anchor="middle" font-size="12.5" fill="#334155">EC2 · ECS · K8s</text>
+<line x1="1228" y1="133" x2="1241" y2="133" stroke="#7c3aed" stroke-width="2" marker-end="url(#a)"/>
+<text x="935" y="206" text-anchor="middle" font-size="12.5" fill="#6d28d9">Any failing stage stops the pipeline: critical SonarQube issues, failed tests or CRITICAL CVEs never reach deployment.</text>
+<text x="935" y="226" text-anchor="middle" font-size="12.5" fill="#6d28d9">GitHub Actions logs in to AWS with OIDC (no access keys); deploys to EC2 through AWS SSM.</text>
+<line x1="450" y1="120" x2="515" y2="133" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+<text x="482.5" y="118.5" text-anchor="middle" font-size="12" fill="#475569" font-style="italic">trigger</text>
+<rect x="30" y="300" width="960" height="530" rx="14" fill="#ea580c" fill-opacity="0.07" stroke="#ea580c" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="44" y="322" font-size="14" font-weight="700" fill="#ea580c">AWS (ap-southeast-2), created by Terraform, configured by Ansible</text>
+<rect x="50" y="340" width="200" height="90" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+<text x="150.0" y="364" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">Amazon ECR</text>
+<text x="150.0" y="386" text-anchor="middle" font-size="12.5" fill="#334155">hackathon-frontend</text>
+<text x="150.0" y="404" text-anchor="middle" font-size="12.5" fill="#334155">hackathon-backend</text>
+<rect x="280" y="330" width="690" height="215" rx="14" fill="#ea580c" fill-opacity="0.07" stroke="#ea580c" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="294" y="352" font-size="14" font-weight="700" fill="#ea580c">VPC 10.20.0.0/16 · public subnet A</text>
+<rect x="300" y="370" width="420" height="160" rx="10" fill="#ffffff" stroke="#ea580c" stroke-width="1.5"/>
+<text x="510.0" y="394" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">EC2 app server (t3.small, Ubuntu 24.04)</text>
+<rect x="315" y="410" width="125" height="60" rx="10" fill="#ecfeff" stroke="#0891b2" stroke-width="1.5"/>
+<text x="377.5" y="434" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">Frontend</text>
+<text x="377.5" y="456" text-anchor="middle" font-size="12.5" fill="#334155">Nginx :80</text>
+<rect x="455" y="410" width="125" height="60" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+<text x="517.5" y="434" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">Backend</text>
+<text x="517.5" y="456" text-anchor="middle" font-size="12.5" fill="#334155">Node.js :5000</text>
+<rect x="595" y="410" width="110" height="60" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="650.0" y="434" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">MySQL 8.4</text>
+<text x="650.0" y="456" text-anchor="middle" font-size="12.5" fill="#334155">volume</text>
+<line x1="440" y1="440" x2="455" y2="440" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+<line x1="580" y1="440" x2="595" y2="440" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+<text x="510" y="500" text-anchor="middle" font-size="12" fill="#334155">+ node_exporter :9100 · cAdvisor :8080 (metrics)</text>
+<rect x="740" y="370" width="215" height="160" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+<text x="847.5" y="394" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">Security groups</text>
+<text x="847.5" y="416" text-anchor="middle" font-size="12.5" fill="#334155">80 open to the internet</text>
+<text x="847.5" y="434" text-anchor="middle" font-size="12.5" fill="#334155">22 SSH for Ansible</text>
+<text x="847.5" y="452" text-anchor="middle" font-size="12.5" fill="#334155">5000/9100/8080 only from</text>
+<text x="847.5" y="470" text-anchor="middle" font-size="12.5" fill="#334155">the monitoring server</text>
+<text x="847.5" y="488" text-anchor="middle" font-size="12.5" fill="#334155">IMDSv2 · encrypted EBS</text>
+<rect x="280" y="565" width="690" height="250" rx="14" fill="#16a34a" fill-opacity="0.07" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="956" y="587" text-anchor="end" font-size="14" font-weight="700" fill="#16a34a">public subnet B: monitoring, separate from CI/CD</text>
+<rect x="300" y="605" width="420" height="190" rx="10" fill="#ffffff" stroke="#16a34a" stroke-width="1.5"/>
+<text x="510.0" y="629" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">EC2 monitoring server (t3.small)</text>
+<rect x="315" y="645" width="125" height="64" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+<text x="377.5" y="669" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">Prometheus</text>
+<text x="377.5" y="691" text-anchor="middle" font-size="12.5" fill="#334155">:9090 scrape</text>
+<rect x="455" y="645" width="125" height="64" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+<text x="517.5" y="669" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">Grafana</text>
+<text x="517.5" y="691" text-anchor="middle" font-size="12.5" fill="#334155">:3000 dashboard</text>
+<rect x="595" y="645" width="110" height="64" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+<text x="650.0" y="669" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Alertmanager</text>
+<text x="650.0" y="691" text-anchor="middle" font-size="12.5" fill="#334155">:9093</text>
+<text x="510" y="740" text-anchor="middle" font-size="12" fill="#334155">Alerts: BackendDown · DatabaseDisconnected · HighCPU</text>
+<text x="510" y="758" text-anchor="middle" font-size="12" fill="#334155">HighMemory · HighErrorRate · SlowResponses</text>
+<line x1="380" y1="645" x2="380" y2="530" stroke="#16a34a" stroke-width="2" marker-end="url(#a)"/>
+<text x="388" y="600" font-size="12" fill="#16a34a" font-style="italic">scrape /metrics</text>
+<rect x="50" y="470" width="200" height="110" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+<text x="150.0" y="494" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">ECS Fargate</text>
+<text x="150.0" y="516" text-anchor="middle" font-size="12.5" fill="#334155">same 3 containers</text>
+<text x="150.0" y="534" text-anchor="middle" font-size="12.5" fill="#334155">in one task</text>
+<text x="150.0" y="552" text-anchor="middle" font-size="12.5" fill="#334155">(demo, on/off)</text>
+<rect x="50" y="610" width="200" height="100" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+<text x="150.0" y="634" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">IAM + Budget</text>
+<text x="150.0" y="656" text-anchor="middle" font-size="12.5" fill="#334155">EC2 roles: SSM, ECR pull</text>
+<text x="150.0" y="674" text-anchor="middle" font-size="12.5" fill="#334155">GitHub OIDC role</text>
+<text x="150.0" y="692" text-anchor="middle" font-size="12.5" fill="#334155">$20 budget alarm</text>
+<rect x="740" y="605" width="215" height="190" rx="10" fill="#fefce8" stroke="#ca8a04" stroke-width="1.5"/>
+<text x="847.5" y="629" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">Ansible roles</text>
+<text x="847.5" y="651" text-anchor="middle" font-size="12.5" fill="#334155">common: packages, users</text>
+<text x="847.5" y="669" text-anchor="middle" font-size="12.5" fill="#334155">docker: engine + compose</text>
+<text x="847.5" y="687" text-anchor="middle" font-size="12.5" fill="#334155">app: .env, compose,</text>
+<text x="847.5" y="705" text-anchor="middle" font-size="12.5" fill="#334155">  deploy.sh, exporters</text>
+<text x="847.5" y="723" text-anchor="middle" font-size="12.5" fill="#334155">monitoring: Prometheus,</text>
+<text x="847.5" y="741" text-anchor="middle" font-size="12.5" fill="#334155">  Grafana, Alertmanager</text>
+<path d="M 1174 180 L 1174 250 L 150 250 L 150 340" fill="none" stroke="#7c3aed" stroke-width="2" marker-end="url(#a)"/><text x="160" y="244" font-size="12" fill="#7c3aed" font-style="italic">push images (tag = build number, latest)</text>
+<path d="M 1295 180 L 1295 285 L 520 285 L 520 370" fill="none" stroke="#7c3aed" stroke-width="2" marker-end="url(#a)"/>
+<text x="900" y="280" text-anchor="middle" font-size="12" fill="#7c3aed" font-style="italic">deploy via AWS SSM: deploy.sh pulls the new tag from ECR</text>
+<rect x="1010" y="300" width="360" height="530" rx="14" fill="#0891b2" fill-opacity="0.07" stroke="#0891b2" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="1024" y="322" font-size="14" font-weight="700" fill="#0891b2">Local PC (Docker Desktop)</text>
+<rect x="1030" y="340" width="320" height="95" rx="10" fill="#ecfeff" stroke="#0891b2" stroke-width="1.5"/>
+<text x="1190.0" y="364" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">docker compose</text>
+<text x="1190.0" y="386" text-anchor="middle" font-size="12.5" fill="#334155">frontend · backend · mysql</text>
+<text x="1190.0" y="404" text-anchor="middle" font-size="12.5" fill="#334155">localhost:8081</text>
+<rect x="1030" y="450" width="320" height="175" rx="10" fill="#ecfeff" stroke="#0891b2" stroke-width="1.5"/>
+<text x="1190.0" y="474" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">Minikube (Kubernetes)</text>
+<text x="1190.0" y="496" text-anchor="middle" font-size="12.5" fill="#334155">ns hackathon: Deployments, Services,</text>
+<text x="1190.0" y="514" text-anchor="middle" font-size="12.5" fill="#334155">ConfigMap, Secret, PVC, HPA (2 to 5 pods)</text>
+<text x="1190.0" y="532" text-anchor="middle" font-size="12.5" fill="#334155">self-healing: deleted pod is recreated</text>
+<text x="1190.0" y="550" text-anchor="middle" font-size="12.5" fill="#334155"></text>
+<text x="1190.0" y="568" text-anchor="middle" font-size="12.5" fill="#334155">ns monitoring: kube-prometheus-stack,</text>
+<text x="1190.0" y="586" text-anchor="middle" font-size="12.5" fill="#334155">Grafana :32000, ServiceMonitor, rules</text>
+<rect x="1030" y="640" width="320" height="90" rx="10" fill="#ecfeff" stroke="#0891b2" stroke-width="1.5"/>
+<text x="1190.0" y="664" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">Jenkins + SonarQube</text>
+<text x="1190.0" y="686" text-anchor="middle" font-size="12.5" fill="#334155">Jenkins :8080 (config as code)</text>
+<text x="1190.0" y="704" text-anchor="middle" font-size="12.5" fill="#334155">SonarQube :9000</text>
+<rect x="1030" y="745" width="320" height="70" rx="10" fill="#ecfeff" stroke="#0891b2" stroke-width="1.5"/>
+<text x="1190.0" y="769" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">Trivy · Playwright</text>
+<text x="1190.0" y="791" text-anchor="middle" font-size="12.5" fill="#334155">run as containers by the pipelines</text>
+<path d="M 1330 180 L 1330 240 L 1385 240 L 1385 450 L 1350 450" fill="none" stroke="#7c3aed" stroke-width="2" marker-end="url(#a)"/>
+</svg>
