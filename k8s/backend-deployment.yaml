@@ -18,6 +18,10 @@ spec:
       maxUnavailable: 0
   template:
     metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "5000"
+        prometheus.io/path: "/metrics"
       labels:
         app: backend
         app.kubernetes.io/name: backend
@@ -25,17 +29,18 @@ spec:
     spec:
       containers:
         - name: backend
-          # Replaced by sed in the Jenkinsfile pipeline:
-          # sed -i 's|bunnyistekken|'$bunnyistekken'|g'
-          # sed -i 's|IMAGE_TAG|'$IMAGE_TAG'|g'
+          # IMAGE_TAG is replaced by the CI/CD pipeline with the build number
           image: bunnyistekken/hackathon-backend:IMAGE_TAG
           imagePullPolicy: Always
           ports:
             - containerPort: 5000
               name: http
+          # Plain settings come from the ConfigMap ...
+          envFrom:
+            - configMapRef:
+                name: app-config
+          # ... and credentials come from the Secret
           env:
-            - name: DB_HOST
-              value: "mysql"
             - name: DB_NAME
               valueFrom:
                 secretKeyRef:
@@ -51,10 +56,6 @@ spec:
                 secretKeyRef:
                   name: mysql-secret
                   key: mysql-password
-            - name: PORT
-              value: "5000"
-            - name: NODE_ENV
-              value: "production"
           resources:
             requests:
               cpu: "100m"
