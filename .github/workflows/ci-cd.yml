@@ -84,14 +84,23 @@ jobs:
           echo "SONAR_TOKEN=$TOKEN" >> "$GITHUB_ENV"
       - name: Run sonar-scanner
         run: |
-          docker run --rm --network host --user "$(id -u):$(id -g)" -v "$PWD:/usr/src" \
+          mkdir -p .scannerwork .sonar && chmod 777 .scannerwork .sonar
+          docker run --rm --network host --user "$(id -u):$(id -g)" -v "$PWD:/usr/src" -w /usr/src \
             -e SONAR_HOST_URL=http://localhost:9000 -e SONAR_TOKEN -e SONAR_USER_HOME=/usr/src/.sonar \
             sonarsource/sonar-scanner-cli:latest \
-            -Dsonar.projectVersion=${{ env.IMAGE_TAG }} -Dsonar.qualitygate.wait=true || true
+            -Dsonar.projectBaseDir=/usr/src -Dsonar.working.directory=/usr/src/.scannerwork \
+            -Dsonar.projectVersion=${{ env.IMAGE_TAG }} -Dsonar.qualitygate.wait=true | tee scanner.log
+          # Analysis itself must succeed; the quality decision is made in the next step
+          grep -q "EXECUTION SUCCESS" scanner.log
       - name: Fail on critical issues
         env:
           SONAR_HOST_URL: http://localhost:9000
-        run: ./scripts/sonar-quality-check.sh hackathon-devops | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          set -o pipefail
+          echo '### SonarQube' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          ./scripts/sonar-quality-check.sh hackathon-devops | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
