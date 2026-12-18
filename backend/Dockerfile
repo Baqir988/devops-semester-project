@@ -1,5 +1,5 @@
 # ─── Stage 1: Install production dependencies ─────────────────────────────────
-FROM node:18-alpine AS deps
+FROM node:22-alpine AS deps
 
 WORKDIR /app
 
@@ -10,10 +10,10 @@ COPY package*.json ./
 RUN npm ci --omit=dev
 
 # ─── Stage 2: Production image ────────────────────────────────────────────────
-FROM node:18-alpine
+FROM node:22-alpine
 
 # Install dumb-init for proper PID 1 signal handling
-RUN apk add --no-cache dumb-init
+RUN apk upgrade --no-cache && apk add --no-cache dumb-init && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 # Create non-root user
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
