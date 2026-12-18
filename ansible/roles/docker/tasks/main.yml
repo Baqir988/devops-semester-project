@@ -6,6 +6,12 @@
       - docker-compose-v2
     state: present
 
+- name: Create Docker systemd drop-in folder
+  ansible.builtin.file:
+    path: /etc/systemd/system/docker.service.d
+    state: directory
+    mode: "0755"
+
 - name: Configure Docker log rotation
   ansible.builtin.copy:
     dest: /etc/docker/daemon.json
@@ -15,6 +21,15 @@
         "log-driver": "json-file",
         "log-opts": { "max-size": "10m", "max-file": "3" }
       }
+  notify: Restart docker
+
+- name: Allow older Docker API clients (cAdvisor), Docker 29 raised the minimum to 1.44
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/docker.service.d/min-api-version.conf
+    mode: "0644"
+    content: |
+      [Service]
+      Environment="DOCKER_MIN_API_VERSION=1.24"
   notify: Restart docker
 
 - name: Start Docker on boot
