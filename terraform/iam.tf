@@ -88,7 +88,7 @@ data "aws_iam_policy_document" "github_permissions" {
     resources = ["*"]
   }
   statement {
-    sid     = "EcrPush"
+    sid = "EcrPush"
     actions = [
       "ecr:BatchCheckLayerAvailability", "ecr:BatchGetImage", "ecr:CompleteLayerUpload",
       "ecr:DescribeImages", "ecr:DescribeRepositories", "ecr:GetDownloadUrlForLayer",

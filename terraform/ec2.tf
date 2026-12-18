@@ -84,7 +84,7 @@ resource "aws_instance" "monitoring" {
 resource "local_file" "ansible_inventory" {
   filename        = "${path.module}/../ansible/inventory/hosts.ini"
   file_permission = "0644"
-  content         = templatefile("${path.module}/templates/hosts.ini.tftpl", {
+  content = templatefile("${path.module}/templates/hosts.ini.tftpl", {
     app_public_ip        = aws_instance.app.public_ip
     app_private_ip       = aws_instance.app.private_ip
     monitoring_public_ip = aws_instance.monitoring.public_ip
