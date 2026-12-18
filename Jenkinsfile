@@ -39,7 +39,9 @@ pipeline {
                         -e SONAR_HOST_URL -e SONAR_TOKEN -e SONAR_USER_HOME="$WORKSPACE/.sonar" \
                         sonarsource/sonar-scanner-cli:latest \
                         -Dsonar.projectBaseDir="$WORKSPACE" -Dsonar.projectVersion=$IMAGE_TAG \
-                        -Dsonar.qualitygate.wait=true || true
+                        -Dsonar.working.directory="$WORKSPACE/.scannerwork" \
+                        -Dsonar.qualitygate.wait=true | tee scanner.log
+                    grep -q "EXECUTION SUCCESS" scanner.log
                     REPORT_DIR=reports ./scripts/sonar-quality-check.sh hackathon-devops
                 '''
             }
