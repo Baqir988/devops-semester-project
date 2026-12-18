@@ -1,404 +1,168 @@
-# 🚀 Hackathon Event Management System
+# Hackathon Event Management System: DevOps Semester Project
 
-A production-style three-tier web application demonstrating:
-- **Frontend**: Nginx serving static HTML/CSS/JS
-- **Backend**: Node.js 18 + Express REST API
-- **Database**: MySQL 8
-- **CI/CD**: Jenkins declarative pipeline
-- **Orchestration**: Kubernetes (Minikube)
-- **Monitoring**: Prometheus + Grafana (via Helm)
+A 3-tier web app (**Nginx frontend → Node.js API → MySQL**) with a complete DevOps setup built around it:
+version control, containers, Kubernetes, infrastructure as code, configuration management,
+CI/CD, automated UI testing, security scanning and monitoring.
 
----
+![Architecture](docs/architecture.png)
 
-## 📁 Project Structure
-
-```
-hackathon-app/
-├── frontend/
-│   ├── index.html        # Single-page app (register/list/delete teams)
-│   ├── nginx.conf        # Nginx config: proxies /api/ → backend:5000
-│   └── Dockerfile        # nginx:1.25-alpine
-├── backend/
-│   ├── server.js         # Express API (GET/POST/DELETE /api/teams, /api/health)
-│   ├── package.json
-│   └── Dockerfile        # node:18-alpine, multi-stage, non-root user
-├── k8s/
-│   ├── namespace.yaml
-│   ├── mysql-secret.yaml
-│   ├── mysql-pvc.yaml
-│   ├── mysql-deployment.yaml
-│   ├── mysql-service.yaml
-│   ├── backend-deployment.yaml
-│   ├── backend-service.yaml
-│   ├── frontend-deployment.yaml
-│   └── frontend-service.yaml
-├── docker-compose.yml
-├── Jenkinsfile
-└── README.md
-```
+| Module | Tools used | Where |
+|---|---|---|
+| 1. Version control | Git, GitHub (main / dev / feature branches, pull requests) | this repo |
+| 2. Containerization | Docker, Docker Compose, Amazon ECR, Docker Hub, AWS EC2, AWS ECS (Fargate) | `frontend/`, `backend/`, `docker-compose*.yml`, `terraform/ecs.tf` |
+| 3. Orchestration | Kubernetes, Minikube (Deployments, Services, ConfigMap, Secret, PVC, HPA) | `k8s/`, `scripts/k8s-demo.sh` |
+| 4. Automation | Terraform (VPC, subnets, security groups, EC2, ECR, ECS, IAM, budget), Ansible (4 roles) | `terraform/`, `ansible/` |
+| 5. CI/CD | GitHub Actions, Jenkins (configuration as code) | `.github/workflows/ci-cd.yml`, `Jenkinsfile`, `jenkins/` |
+| 6. Testing | Playwright, Selenium, Pylenium | `tests/` |
+| 7. Monitoring | Prometheus, Grafana, Alertmanager, node_exporter, cAdvisor | `monitoring/`, `ansible/roles/monitoring/`, `k8s/monitoring/` |
+| 8. DevSecOps | SonarQube, Trivy | pipeline stages, `sonar-project.properties`, `scripts/sonar-quality-check.sh` |
 
 ---
 
-## 🐳 Running Locally with Docker Compose
+## 1. The application
 
-### Prerequisites
-- Docker Desktop ≥ 24 (with Docker Compose v2)
+| Tier | Technology | Container | Port |
+|---|---|---|---|
+| Presentation | HTML/CSS/JS served by Nginx (Alpine) | `hackathon-frontend` | 80 (8081 locally) |
+| Application | Node.js 22 + Express REST API, Prometheus metrics | `hackathon-backend` | 5000 |
+| Data | MySQL 8.4 with a persistent volume | `mysql` | 3306 |
 
-### Steps
+API: `GET /api/health`, `GET /api/teams`, `POST /api/teams`, `DELETE /api/teams/:id`, `GET /metrics` (Prometheus).
+
+### Run it locally
 
 ```bash
-# 1. Clone / navigate to the project
-cd hackathon-app
-
-# 2. Build and start all three tiers
-docker compose up -d --build
-
-# 3. Wait ~30s for MySQL to initialise, then verify
-# Health check
-curl http://localhost:5000/api/health
-
-# Register a team
-curl -s -X POST http://localhost:5000/api/teams \
-  -H 'Content-Type: application/json' \
-  -d '{"team_name":"Code Ninjas","members":"Alice, Bob","project_idea":"AI-powered scheduler"}' \
-  | python3 -m json.tool
-
-# List all teams
-curl -s http://localhost:5000/api/teams | python3 -m json.tool
-
-# Open the UI in a browser
-start http://localhost:8081
-
-# 4. Stop and clean up
-docker compose down -v
+docker compose up -d --build        # open http://localhost:8081
+docker compose ps
+docker compose down -v              # stop and delete data
 ```
 
-### Port Map (local Docker)
+## 2. Version control workflow
 
-| Service  | Host Port |
-|----------|-----------|
-| Frontend | 8081      |
-| Backend  | 5000      |
-| MySQL    | 3306      |
+- `main`: released code. Every merge builds, scans, pushes to ECR and deploys.
+- `dev`: integration branch.
+- `feature/*`: one branch per module, merged into `dev` through a **pull request** after the pipeline passes.
 
----
+See the [closed pull requests](https://github.com/Baqir988/devops-semester-project/pulls?q=is%3Apr) for the history of each module.
 
-## ☸️ Kubernetes Deployment (Minikube)
-
-### Prerequisites
-- Minikube ≥ 1.30, `kubectl`, Helm 3
-- Docker Hub account (images must be pushed first)
-
-### 1. Start Minikube
+## 3. Kubernetes (Minikube)
 
 ```bash
-minikube start --driver=docker --cpus=2 --memory=4096
-minikube status
-```
-
-### 2. Build & Push Docker Images
-
-```bash
-export DOCKERHUB_USER=your-dockerhub-username
-
-docker build -t $DOCKERHUB_USER/hackathon-frontend:1 ./frontend
-docker build -t $DOCKERHUB_USER/hackathon-backend:1  ./backend
-
-docker login
-docker push $DOCKERHUB_USER/hackathon-frontend:1
-docker push $DOCKERHUB_USER/hackathon-backend:1
-```
-
-### 3. Substitute Placeholders & Apply Manifests
-
-```bash
-# Create a deploy directory with substituted images
-export IMAGE_TAG=1
-cp -r k8s/ /tmp/k8s-deploy/
-
-find /tmp/k8s-deploy/ -name '*.yaml' \
-  -exec sed -i "s|DOCKERHUB_USER|$DOCKERHUB_USER|g" {} +
-find /tmp/k8s-deploy/ -name '*.yaml' \
-  -exec sed -i "s|IMAGE_TAG|$IMAGE_TAG|g" {} +
-
-# Apply in dependency order
-kubectl apply -f /tmp/k8s-deploy/namespace.yaml
-kubectl apply -f /tmp/k8s-deploy/mysql-secret.yaml
-kubectl apply -f /tmp/k8s-deploy/mysql-pvc.yaml
-kubectl apply -f /tmp/k8s-deploy/mysql-deployment.yaml
-kubectl apply -f /tmp/k8s-deploy/mysql-service.yaml
-kubectl apply -f /tmp/k8s-deploy/backend-deployment.yaml
-kubectl apply -f /tmp/k8s-deploy/backend-service.yaml
-kubectl apply -f /tmp/k8s-deploy/frontend-deployment.yaml
-kubectl apply -f /tmp/k8s-deploy/frontend-service.yaml
-
-rm -rf /tmp/k8s-deploy/
-```
-
-### 4. Monitor Rollouts
-
-```bash
-kubectl rollout status deployment/mysql    -n hackathon --timeout=180s
-kubectl rollout status deployment/backend  -n hackathon --timeout=180s
-kubectl rollout status deployment/frontend -n hackathon --timeout=120s
-
-kubectl get pods,svc -n hackathon
-```
-
-### 5. Access the Application
-
-```bash
-# Option A – minikube service (opens browser)
+minikube start --driver=docker --cpus=4 --memory=6g
+minikube addons enable metrics-server
+# use the latest images from Docker Hub (Jenkins does this automatically per build)
+rm -rf /tmp/k8s && cp -r k8s /tmp/k8s && sed -i "s/IMAGE_TAG/latest/g" /tmp/k8s/*.yaml
+kubectl apply -k /tmp/k8s
+kubectl get all -n hackathon
 minikube service frontend -n hackathon --url
 
-# Option B – NodePort directly
-minikube ip      # e.g. 192.168.49.2
-# Then open: http://192.168.49.2:30080
+./scripts/k8s-demo.sh scale   # 2 → 4 backend replicas, shows the HPA
+./scripts/k8s-demo.sh heal    # deletes a pod; Kubernetes recreates it
 ```
 
----
-
-## 🔧 Jenkins CI/CD Pipeline
-
-### One-Time Setup on the Ubuntu Jenkins Host
-
-#### a) Add Jenkins to the docker group
-```bash
-sudo usermod -aG docker jenkins
-sudo systemctl restart jenkins
-# Verify inside Jenkins: docker ps (should succeed)
-```
-
-#### b) Make kubectl available to Jenkins
-```bash
-# Copy minikube kubeconfig and certificates
-sudo mkdir -p /var/lib/jenkins/.kube
-sudo cp ~/.kube/config /var/lib/jenkins/.kube/config
-
-# Copy minikube certs (the config references them by absolute path)
-sudo mkdir -p /var/lib/jenkins/.minikube/profiles/minikube
-sudo cp -r ~/.minikube/ca.crt               /var/lib/jenkins/.minikube/
-sudo cp -r ~/.minikube/profiles/minikube/   /var/lib/jenkins/.minikube/profiles/
-
-# Fix absolute paths in the copied config to point to jenkins home
-sudo sed -i 's|/home/YOUR_USER/.minikube|/var/lib/jenkins/.minikube|g' \
-    /var/lib/jenkins/.kube/config
-
-# Fix ownership
-sudo chown -R jenkins:jenkins /var/lib/jenkins/.kube /var/lib/jenkins/.minikube
-
-# Test
-sudo -u jenkins kubectl get nodes
-```
-
-#### c) Verify Jenkins can reach the cluster
-```bash
-# Minikube must be running
-minikube status
-
-# If using docker driver, ensure the API server host is reachable from Jenkins
-# The kubeconfig will show something like: server: https://127.0.0.1:PORT
-# This works if Jenkins runs on the same host.
-```
-
-### Create the Docker Hub Credential in Jenkins
-
-1. Jenkins → **Manage Jenkins** → **Credentials** → (global) → **Add Credentials**
-2. Kind: **Username with password**
-3. ID: **dockerhub-creds** *(must match the Jenkinsfile)*
-4. Username: your Docker Hub username
-5. Password: your Docker Hub password or access token
-
-### Create the Pipeline Job
-
-1. Jenkins → **New Item** → name it `hackathon-app` → **Pipeline** → OK
-2. Under *Pipeline*:
-   - Definition: **Pipeline script from SCM**
-   - SCM: **Git**
-   - Repository URL: `https://github.com/your-username/hackathon-app.git`
-   - Branch: `*/main`
-   - Script Path: `Jenkinsfile`
-3. **Save**
-
-### Update DOCKERHUB_USER in Jenkinsfile
-
-Edit `Jenkinsfile` line 6:
-```groovy
-DOCKERHUB_USER = 'your-actual-dockerhub-username'
-```
-Commit and push to GitHub.
-
-### Push the Project to GitHub
-
-```bash
-cd hackathon-app
-git init
-git add .
-git commit -m "feat: initial Hackathon Event Management System"
-git remote add origin https://github.com/your-username/hackathon-app.git
-git branch -M main
-git push -u origin main
-```
-
-### Run the Pipeline
-
-1. Open the `hackathon-app` job in Jenkins
-2. Click **Build Now**
-3. Watch the **Console Output** for progress
-4. On success: `minikube service frontend -n hackathon --url`
-
----
-
-## 📊 Monitoring – Prometheus & Grafana
-
-### Install via Helm
-
-```bash
-# Add the Helm repo
-helm repo add prometheus-community \
-  https://prometheus-community.github.io/helm-charts
-helm repo update
-
-# Install kube-prometheus-stack in a dedicated namespace
-helm install monitoring prometheus-community/kube-prometheus-stack \
-  --namespace monitoring \
-  --create-namespace \
-  --set grafana.adminPassword=admin123 \
-  --set prometheus.prometheusSpec.resources.requests.memory=256Mi \
-  --set prometheus.prometheusSpec.resources.limits.memory=512Mi \
-  --wait
-
-# Verify
-kubectl get pods -n monitoring
-```
-
-### Access Grafana
-
-```bash
-# Option A: port-forward
-kubectl port-forward svc/monitoring-grafana 3000:80 -n monitoring &
-# Open: http://localhost:3000
-
-# Option B: expose as NodePort (persistent across sessions)
-kubectl patch svc monitoring-grafana -n monitoring \
-  -p '{"spec":{"type":"NodePort","ports":[{"port":80,"nodePort":32000,"targetPort":3000}]}}'
-minikube service monitoring-grafana -n monitoring --url
-```
-
-### Get the Grafana Admin Password
-
-```bash
-# If you set it during install:
-#   admin123  (as shown above)
-# Or retrieve the auto-generated secret:
-kubectl get secret monitoring-grafana -n monitoring \
-  -o jsonpath="{.data.admin-password}" | base64 --decode
-echo
-# Username is always: admin
-```
-
-### Useful Dashboards (import by ID in Grafana → Dashboards → Import)
-| Dashboard | ID |
+| Object | File |
 |---|---|
-| Kubernetes cluster overview | 315 |
-| Node Exporter Full | 1860 |
-| Kubernetes Deployment Statefulset Daemonset metrics | 8588 |
+| Namespace | `namespace.yaml` |
+| Deployments (frontend ×2, backend ×2, mysql ×1) | `*-deployment.yaml` |
+| Services (NodePort 30080 for the website) | `*-service.yaml` |
+| ConfigMap (DB host, ports) | `backend-configmap.yaml` |
+| Secret (DB credentials) | `mysql-secret.yaml` |
+| PersistentVolumeClaim (MySQL data) | `mysql-pvc.yaml` |
+| HorizontalPodAutoscaler (backend 2 to 5 pods at 70% CPU) | `backend-hpa.yaml` |
 
----
+## 4. Infrastructure as code and configuration management
 
-## 🔍 API Reference
+**Terraform** (`terraform/`) creates everything on AWS (`ap-southeast-2`): VPC, 2 public subnets, internet gateway,
+security groups, the **app** EC2 server, a **separate monitoring** EC2 server, ECR repositories, an ECS cluster and Fargate task,
+IAM roles (including the GitHub Actions OIDC role, so **no AWS access keys exist anywhere**) and a $20 budget alarm.
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/health` | Health check (returns DB status) |
-| GET | `/api/teams` | List all registered teams |
-| POST | `/api/teams` | Register a new team |
-| DELETE | `/api/teams/:id` | Delete a team by ID |
+**Ansible** (`ansible/`) configures both servers. Nothing is set up by hand:
 
-### POST /api/teams – Request Body
-```json
-{
-  "team_name": "Code Ninjas",
-  "members": "Alice, Bob, Charlie",
-  "project_idea": "AI-powered event scheduler"
-}
-```
+| Role | What it does |
+|---|---|
+| `common` | packages, timezone, `deploy` user, hostname |
+| `docker` | Docker Engine + Compose plugin, log rotation |
+| `app` | AWS CLI, generated DB passwords, production compose file, `deploy.sh` (pulls from ECR), node_exporter, cAdvisor |
+| `monitoring` | Prometheus, Alertmanager, Grafana with provisioned dashboard and alerts |
 
----
+Both run from **AWS CloudShell** (already logged in, so no keys needed):
 
-## 🛠️ Troubleshooting
-
-### ImagePullBackOff
 ```bash
-kubectl describe pod <pod-name> -n hackathon
+cd terraform && terraform init && terraform apply -var alert_email=you@example.com
+cd ../ansible && ansible-playbook site.yml
+terraform output        # website, Grafana and Prometheus URLs
 ```
-**Causes & Fixes:**
-- Wrong image name → check `DOCKERHUB_USER` in Jenkinsfile matches your Docker Hub username
-- Image not pushed → run the push commands manually and retry
-- Private repo → add a Docker Hub pull secret to the namespace:
-  ```bash
-  kubectl create secret docker-registry regcred \
-    --docker-username=YOUR_USER \
-    --docker-password=YOUR_TOKEN \
-    -n hackathon
-  # Then add imagePullSecrets to the deployment
-  ```
 
-### Permission Denied on docker.sock
+Clean up afterwards with `terraform destroy` (stops all AWS charges).
+
+## 5. CI/CD pipeline
+
+Both pipelines run the same stages, and **any failing stage stops the pipeline**:
+
 ```
-Got permission denied while trying to connect to the Docker daemon socket
+Checkout → SonarQube → Build images → UI tests → Trivy → Push images → Deploy
 ```
-**Fix:**
+
+**GitHub Actions** (`.github/workflows/ci-cd.yml`) runs on every push and pull request:
+
+| Job | Details |
+|---|---|
+| IaC checks | `terraform fmt/validate`, `ansible-lint`, `kubeconform` |
+| SonarQube | SonarQube server runs as a service container; fails on critical bugs or vulnerabilities |
+| Build, test, scan | builds images, starts the stack, runs Playwright + Selenium, Trivy (fails on fixable CRITICAL CVEs) |
+| Deploy to Kubernetes | Minikube inside the runner: deploy, smoke test, scaling and self-healing demo |
+| Push to ECR | `main` only, OIDC login, tags `<build number>` and `latest` |
+| Deploy to EC2 | AWS SSM runs `deploy.sh <build>` on the app server, then a health check |
+| Deploy to ECS | rolls the Fargate service (when `DEPLOY_ECS=true`) |
+
+**Jenkins** (`Jenkinsfile`, `jenkins/`) runs locally with SonarQube, fully configured as code (JCasC + Job DSL):
+
 ```bash
-sudo usermod -aG docker jenkins
-sudo systemctl restart jenkins
-# Log out/in on the Jenkins UI and re-run
+minikube start --driver=docker
+cd jenkins && ./init-env.sh            # or init-env.ps1 on Windows
+docker compose up -d --build           # Jenkins :8080, SonarQube :9000
+docker exec jenkins bootstrap-sonar.sh # one-time SonarQube token
+./connect-minikube.ps1                 # lets Jenkins deploy to Minikube
 ```
 
-### kubectl: Connection Refused from Jenkins
+Add a Jenkins credential `dockerhub-creds` (Docker Hub user + access token) for the push stage.
+
+## 6. Automated UI tests
+
+| Tool | Tests |
+|---|---|
+| Playwright | page + API health, register team, list, stats, duplicate name, delete, `/metrics` |
+| Selenium | register a team and see it in the list |
+| Pylenium | same flow with Pylenium |
+
+Details in [`tests/README.md`](tests/README.md).
+
+## 7. Monitoring and alerts
+
+Monitoring runs **separately from CI/CD**: on its own EC2 server on AWS, and in its own `monitoring` namespace on Minikube.
+
+- **Prometheus** scrapes backend `/metrics` (request count, response time, DB status), node_exporter (CPU, memory, disk) and cAdvisor (container health).
+- **Grafana** dashboard `Hackathon App: Overview` (`monitoring/grafana/dashboards/`) is provisioned from code and opens without login (read-only).
+- **Alerts** (`monitoring/prometheus/alert-rules.yml`): BackendDown, DatabaseDisconnected, HighCPU (>80% for 2 min), HighMemory, HighErrorRate, SlowResponses.
+
+## 8. DevSecOps
+
+- **SonarQube** checks code quality, bugs and security issues. `scripts/sonar-quality-check.sh` fails the build on critical bugs or vulnerabilities and saves the report.
+- **Trivy** scans both images. Fixable CRITICAL CVEs fail the build. On the first run it blocked an `nginx` CVE; the frontend was moved to Alpine's patched nginx package (see PR #7).
+- No secrets in Git: AWS uses OIDC, DB/Grafana/Jenkins passwords are generated at run time, and state, keys and `.env` files are git-ignored.
+
+## Repository layout
+
 ```
-The connection to the server 127.0.0.1:PORT was refused
+backend/            Node.js API + Dockerfile
+frontend/           Static site, Nginx template + Dockerfile
+k8s/                Kubernetes manifests (+ monitoring/ for Prometheus/Grafana)
+terraform/          AWS infrastructure
+ansible/            Server configuration (roles: common, docker, app, monitoring)
+monitoring/         Grafana dashboard + Prometheus alert rules (shared)
+jenkins/            Jenkins + SonarQube as code
+tests/              Playwright, Selenium, Pylenium
+scripts/            k8s demo, monitoring install, SonarQube gate
+.github/workflows/  GitHub Actions pipeline
+docs/               Architecture diagram and screenshots
 ```
-**Causes & Fixes:**
-1. Minikube is not running → `minikube start`
-2. kubeconfig not copied to Jenkins → redo the setup steps in *One-Time Setup*
-3. Cert paths wrong in copied config → re-run the `sed` path-fix command
-4. API server port changed → `minikube ip` + `kubectl cluster-info` and update the config
-
-### Backend Pods CrashLoopBackOff
-```bash
-kubectl logs deployment/backend -n hackathon
-```
-- If logs show DB connection errors → MySQL pod may not be ready yet; wait and check:
-  ```bash
-  kubectl rollout status deployment/mysql -n hackathon
-  kubectl logs deployment/mysql -n hackathon
-  ```
-
-### MySQL Pod Stuck in Pending
-```bash
-kubectl describe pod -l app=mysql -n hackathon
-```
-- **PVC not bound** → `kubectl get pvc -n hackathon`; ensure Minikube storage provisioner is active:
-  ```bash
-  minikube addons enable storage-provisioner
-  ```
-
-### Frontend Returns 502 Bad Gateway
-- Backend pods are not ready yet (wait for DB)
-- Check: `kubectl get endpoints backend -n hackathon` — should show pod IPs
-- Nginx proxy target is `backend:5000`; ensure the service name is exactly `backend`
-
----
-
-## 🔐 Security Notes
-
-- **No real passwords are committed to this repository.** All credentials use placeholder values.
-- In production, replace the `mysql-secret.yaml` placeholders with values from a secrets manager (e.g., Vault, AWS Secrets Manager) or use Sealed Secrets / External Secrets Operator.
-- The backend Dockerfile runs as a non-root user (`appuser`).
-
----
-
-## 📝 License
-
-MIT License – feel free to use for coursework and labs.
