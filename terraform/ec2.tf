@@ -44,9 +44,10 @@ resource "aws_instance" "app" {
   vpc_security_group_ids = [aws_security_group.app.id]
   iam_instance_profile   = aws_iam_instance_profile.app.name
 
+  # IMDSv2 only; hop limit 2 lets containers use the instance role
   metadata_options {
-    http_tokens                 = "required" # IMDSv2 only
-    http_put_response_hop_limit = 2          # containers may reach the instance role
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 2
   }
 
   root_block_device {
@@ -84,13 +85,13 @@ resource "local_file" "ansible_inventory" {
   filename        = "${path.module}/../ansible/inventory/hosts.ini"
   file_permission = "0644"
   content = templatefile("${path.module}/templates/hosts.ini.tftpl", {
-    app_public_ip         = aws_instance.app.public_ip
-    app_private_ip        = aws_instance.app.private_ip
-    monitoring_public_ip  = aws_instance.monitoring.public_ip
-    aws_region            = var.aws_region
-    ecr_registry          = "${data.aws_caller_identity.current.account_id}.dkr.ecr.${var.aws_region}.amazonaws.com"
-    frontend_repo         = aws_ecr_repository.app["frontend"].repository_url
-    backend_repo          = aws_ecr_repository.app["backend"].repository_url
-    project               = var.project
+    app_public_ip        = aws_instance.app.public_ip
+    app_private_ip       = aws_instance.app.private_ip
+    monitoring_public_ip = aws_instance.monitoring.public_ip
+    aws_region           = var.aws_region
+    ecr_registry         = "${data.aws_caller_identity.current.account_id}.dkr.ecr.${var.aws_region}.amazonaws.com"
+    frontend_repo        = aws_ecr_repository.app["frontend"].repository_url
+    backend_repo         = aws_ecr_repository.app["backend"].repository_url
+    project              = var.project
   })
 }

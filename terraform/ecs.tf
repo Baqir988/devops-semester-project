@@ -119,12 +119,12 @@ resource "aws_ecs_task_definition" "app" {
       logConfiguration = local.log_config
     },
     {
-      name         = "frontend"
-      image        = "${aws_ecr_repository.app["frontend"].repository_url}:latest"
-      essential    = true
-      dependsOn    = [{ containerName = "backend", condition = "START" }]
-      portMappings = [{ containerPort = 80, protocol = "tcp" }]
-      environment  = [{ name = "BACKEND_HOST", value = "localhost" }]
+      name             = "frontend"
+      image            = "${aws_ecr_repository.app["frontend"].repository_url}:latest"
+      essential        = true
+      dependsOn        = [{ containerName = "backend", condition = "START" }]
+      portMappings     = [{ containerPort = 80, protocol = "tcp" }]
+      environment      = [{ name = "BACKEND_HOST", value = "localhost" }]
       logConfiguration = local.log_config
     },
   ])
