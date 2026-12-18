@@ -1,0 +1,73 @@
+# Managed by Ansible — production stack on the EC2 app server
+name: hackathon
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: hackathon
+      MYSQL_USER: hackathon
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u hackathon -p$$MYSQL_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  backend:
+    image: ${BACKEND_IMAGE}:${IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      DB_HOST: mysql
+      DB_USER: hackathon
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+      DB_NAME: hackathon
+      PORT: 5000
+      NODE_ENV: production
+    ports:
+      - "5000:5000"          # /metrics for Prometheus (security group: monitoring server only)
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  frontend:
+    image: ${FRONTEND_IMAGE}:${IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      BACKEND_HOST: backend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+
+  # Host metrics (CPU, memory, disk) for Prometheus
+  node-exporter:
+    image: prom/node-exporter:{{ node_exporter_version }}
+    restart: unless-stopped
+    command: ["--path.rootfs=/host"]
+    network_mode: host
+    pid: host
+    volumes:
+      - /:/host:ro,rslave
+
+  # Container metrics and health for Prometheus
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:{{ cadvisor_version }}
+    restart: unless-stopped
+    privileged: true
+    ports:
+      - "8080:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+
+volumes:
+  mysql_data:

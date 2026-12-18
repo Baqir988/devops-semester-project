@@ -1,0 +1,55 @@
+---
+- name: Install AWS CLI (used to log in to ECR with the instance role)
+  community.general.snap:
+    name: aws-cli
+    classic: true
+
+- name: Create app directory
+  ansible.builtin.file:
+    path: "{{ app_dir }}"
+    state: directory
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0750"
+
+- name: Write environment file (database passwords, image tag)
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ app_dir }}/.env"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0600"
+
+- name: Write production docker-compose file
+  ansible.builtin.template:
+    src: docker-compose.prod.yml.j2
+    dest: "{{ app_dir }}/docker-compose.yml"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0640"
+
+- name: Install deploy script
+  ansible.builtin.template:
+    src: deploy.sh.j2
+    dest: "{{ app_dir }}/deploy.sh"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0750"
+
+- name: Deploy the app ({{ image_tag }})
+  ansible.builtin.command: "{{ app_dir }}/deploy.sh {{ image_tag }}"
+  register: app_deploy_out
+  changed_when: true
+
+- name: Wait for the website to answer
+  ansible.builtin.uri:
+    url: http://localhost/api/health
+    status_code: 200
+  register: app_health
+  retries: 30
+  delay: 5
+  until: app_health.status == 200
+
+- name: Show health
+  ansible.builtin.debug:
+    msg: "App is up: {{ app_health.json }}"

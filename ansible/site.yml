@@ -1,0 +1,15 @@
+---
+# Configures every server created by Terraform. Nothing is set up by hand.
+#   ansible-playbook site.yml
+- name: Base setup for all servers
+  hosts: all
+  become: true
+  roles:
+    - common
+    - docker
+
+- name: Deploy the 3-tier app
+  hosts: app
+  become: true
+  roles:
+    - app

@@ -1,0 +1,13 @@
+---
+timezone: Asia/Karachi
+deploy_user: deploy
+app_dir: /opt/hackathon
+monitoring_dir: /opt/monitoring
+image_tag: latest
+
+# Generated once on the control machine (CloudShell) and kept in ansible/credentials/ (git-ignored)
+mysql_password: "{{ lookup('ansible.builtin.password', 'credentials/mysql_password length=24 chars=ascii_letters,digits') }}"
+mysql_root_password: "{{ lookup('ansible.builtin.password', 'credentials/mysql_root_password length=24 chars=ascii_letters,digits') }}"
+
+node_exporter_version: v1.8.2
+cadvisor_version: v0.49.1

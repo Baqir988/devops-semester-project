@@ -1,0 +1,15 @@
+---
+# Re-deploy only the app with a given image tag:
+#   ansible-playbook deploy.yml -e image_tag=42
+- name: Deploy app release
+  hosts: app
+  become: true
+  tasks:
+    - name: Run the deploy script
+      ansible.builtin.command: "{{ app_dir }}/deploy.sh {{ image_tag }}"
+      register: deploy_out
+      changed_when: true
+
+    - name: Show deploy output
+      ansible.builtin.debug:
+        var: deploy_out.stdout_lines
