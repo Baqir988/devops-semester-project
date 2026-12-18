@@ -71,3 +71,4 @@ images.tar.gz
 jenkins/.env
 jenkins/kubeconfig.tmp
 k8s-deploy/
+scanner.log
