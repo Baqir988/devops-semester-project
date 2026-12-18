@@ -12,6 +12,9 @@ $log  = Join-Path $work "logs\2-start-local-devops.log"
 New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null
 Start-Transcript -Path $log -Force | Out-Null
 $env:Path = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User")
+# Keep the Minikube cluster on D: (C: is nearly full on this PC)
+$env:MINIKUBE_HOME = "D:\DevTools\minikube"
+New-Item -ItemType Directory -Force $env:MINIKUBE_HOME | Out-Null
 
 function Step($t) { Write-Host ""; Write-Host "== $t" -ForegroundColor Cyan }
 
@@ -22,7 +25,11 @@ foreach ($c in "docker","minikube","kubectl","helm","git") {
 if ($missing) { Stop-Transcript | Out-Null; Read-Host "Press Enter to close"; exit 1 }
 
 Step "Waiting for Docker Desktop"
-if (-not (docker info 2>$null)) { Start-Process "C:\Program Files\Docker\Docker\Docker Desktop.exe" -ErrorAction SilentlyContinue }
+if (-not (docker info 2>$null)) {
+    foreach ($exe in "D:\DevTools\DockerDesktop\Docker Desktop.exe", "C:\Program Files\Docker\Docker\Docker Desktop.exe") {
+        if (Test-Path $exe) { Start-Process $exe; break }
+    }
+}
 for ($i = 0; $i -lt 60; $i++) { docker info *> $null; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep 5 }
 docker version --format "Docker {{.Server.Version}}"
 
@@ -36,7 +43,7 @@ docker compose ps
 
 Step "Module 3: starting Minikube"
 minikube status *> $null
-if ($LASTEXITCODE -ne 0) { minikube start --driver=docker --cpus=4 --memory=8g }
+if ($LASTEXITCODE -ne 0) { minikube start --driver=docker --cpus=4 --memory=8g --disk-size=20g }
 minikube addons enable metrics-server
 kubectl get nodes
 
