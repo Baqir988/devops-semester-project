@@ -30,8 +30,6 @@ winget install --id Docker.DockerDesktop -e --silent --accept-package-agreements
 
 $tools = @(
     @{ id = "Kubernetes.minikube";  name = "Minikube" },
-    @{ id = "Kubernetes.kubectl";   name = "kubectl" },
-    @{ id = "Helm.Helm";            name = "Helm" },
     @{ id = "Git.Git";              name = "Git" }
 )
 foreach ($t in $tools) {
@@ -44,6 +42,6 @@ Write-Host "Done. Next:" -ForegroundColor Green
 Write-Host "  1. Restart Windows if Docker Desktop asked for it."
 Write-Host "  2. Open Docker Desktop once and wait until it says 'Engine running'."
 Write-Host "     Check Settings > Resources > Advanced: 'Disk image location' should be D:\DevTools\DockerData"
-Write-Host "  3. Run 2-start-local-devops.ps1"
+Write-Host "  3. Run 2-start-local-devops.ps1 (it also installs kubectl and Helm for your user)"
 Stop-Transcript | Out-Null
 Read-Host "Press Enter to close"
