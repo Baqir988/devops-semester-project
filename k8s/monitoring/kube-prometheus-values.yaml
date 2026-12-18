@@ -1,0 +1,33 @@
+# Helm values for kube-prometheus-stack in the "monitoring" namespace.
+# Separate from the app namespace and from Jenkins, so monitoring keeps
+# working even if a pipeline run fails.
+grafana:
+  adminPassword: ""            # random, stored in the monitoring-grafana secret
+  grafana.ini:
+    auth.anonymous:
+      enabled: true
+      org_role: Viewer
+  service:
+    type: NodePort
+    nodePort: 32000
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard   # ConfigMaps with this label become dashboards
+
+prometheus:
+  service:
+    type: NodePort
+    nodePort: 32090
+  prometheusSpec:
+    # Pick up ServiceMonitors / rules from any namespace, not only Helm-labelled ones
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: { memory: 256Mi }
+      limits: { memory: 768Mi }
+
+alertmanager:
+  service:
+    type: NodePort
+    nodePort: 32093

@@ -4,6 +4,7 @@ metadata:
   name: backend
   namespace: hackathon
   labels:
+    app: backend
     app.kubernetes.io/name: backend
     app.kubernetes.io/component: api
 spec:

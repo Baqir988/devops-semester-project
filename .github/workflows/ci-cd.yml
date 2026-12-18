@@ -1,0 +1,301 @@
+# CI/CD pipeline — runs on every push and pull request.
+#   1. Checkout   2. SonarQube   3. Build images   4. UI tests   5. Trivy
+#   6. Push to ECR   7. Deploy (EC2 via SSM, ECS, Kubernetes)
+# AWS login uses OpenID Connect: no access keys are stored in GitHub.
+name: CI/CD
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write          # OIDC login to AWS
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  AWS_REGION: ap-southeast-2
+  IMAGE_TAG: ${{ github.run_number }}
+  FRONTEND_IMAGE: hackathon-frontend
+  BACKEND_IMAGE: hackathon-backend
+  TRIVY_IMAGE: aquasec/trivy:0.58.1
+
+jobs:
+  # ── Infrastructure code checks ──────────────────────────────────────────────
+  iac-checks:
+    name: IaC checks (Terraform, Ansible, K8s)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - name: Terraform fmt + validate
+        working-directory: terraform
+        run: |
+          terraform fmt -check -diff -recursive
+          terraform init -backend=false -input=false
+          terraform validate
+      - name: Ansible lint
+        working-directory: ansible
+        run: |
+          pip install --quiet ansible ansible-lint
+          cp inventory/hosts.ini.example inventory/hosts.ini
+          ansible-playbook site.yml --syntax-check
+          ansible-lint site.yml deploy.yml
+      - name: Kubernetes manifests (kubeconform)
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
+          ./kubeconform -summary -strict -ignore-filename-pattern kustomization k8s/*.yaml
+
+  # ── Static code analysis (SonarQube runs as a service container) ────────────
+  sonarqube:
+    name: SonarQube code scan
+    runs-on: ubuntu-latest
+    services:
+      sonarqube:
+        image: sonarqube:community
+        ports: ["9000:9000"]
+        env:
+          SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Wait for SonarQube to start
+        run: |
+          for i in $(seq 1 60); do
+            STATUS=$(curl -s http://localhost:9000/api/system/status | jq -r .status || true)
+            echo "SonarQube: $STATUS"; [ "$STATUS" = "UP" ] && exit 0; sleep 5
+          done; exit 1
+      - name: Create a one-time analysis token
+        run: |
+          NEWPASS="$(openssl rand -hex 12)Aa1!"
+          curl -sf -u admin:admin -X POST "http://localhost:9000/api/users/change_password" \
+               --data-urlencode "login=admin" --data-urlencode "previousPassword=admin" \
+               --data-urlencode "password=$NEWPASS" || NEWPASS=admin
+          TOKEN=$(curl -sf -u "admin:$NEWPASS" -X POST "http://localhost:9000/api/user_tokens/generate" \
+               -d "name=ci-${{ github.run_id }}" -d "type=GLOBAL_ANALYSIS_TOKEN" | jq -r .token)
+          echo "::add-mask::$TOKEN"
+          echo "SONAR_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+      - name: Run sonar-scanner
+        run: |
+          docker run --rm --network host --user "$(id -u):$(id -g)" -v "$PWD:/usr/src" \
+            -e SONAR_HOST_URL=http://localhost:9000 -e SONAR_TOKEN -e SONAR_USER_HOME=/usr/src/.sonar \
+            sonarsource/sonar-scanner-cli:latest \
+            -Dsonar.projectVersion=${{ env.IMAGE_TAG }} -Dsonar.qualitygate.wait=true || true
+      - name: Fail on critical issues
+        env:
+          SONAR_HOST_URL: http://localhost:9000
+        run: ./scripts/sonar-quality-check.sh hackathon-devops | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sonarqube-report
+          path: reports/
+
+  # ── Build images, run UI tests, scan images ─────────────────────────────────
+  build-test-scan:
+    name: Build, test and Trivy scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker images
+        run: docker compose build
+
+      - name: Start the 3-tier app
+        run: |
+          docker compose up -d
+          for i in $(seq 1 40); do
+            curl -fs http://localhost:8081/api/health && exit 0; sleep 3
+          done
+          docker compose logs; exit 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright UI tests
+        working-directory: tests/playwright
+        env:
+          CI: "true"
+          BASE_URL: http://localhost:8081
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Selenium UI tests
+        env:
+          BASE_URL: http://localhost:8081
+        run: |
+          pip install --quiet selenium pytest
+          pytest tests/selenium -v --junitxml=tests/selenium-results.xml
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-test-reports
+          path: |
+            tests/playwright/playwright-report/
+            tests/playwright/results/
+            tests/selenium-results.xml
+
+      - name: Trivy image scan (report)
+        if: always()
+        run: |
+          mkdir -p reports
+          for img in $FRONTEND_IMAGE $BACKEND_IMAGE; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/reports:/reports" $TRIVY_IMAGE \
+              image --severity HIGH,CRITICAL --format table --output /reports/trivy-$img.txt $img:$IMAGE_TAG
+            echo "### Trivy: $img" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"; head -60 reports/trivy-$img.txt >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Trivy gate (fail on CRITICAL)
+        run: |
+          for img in $FRONTEND_IMAGE $BACKEND_IMAGE; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock $TRIVY_IMAGE \
+              image --severity CRITICAL --ignore-unfixed --exit-code 1 --no-progress $img:$IMAGE_TAG
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trivy-reports
+          path: reports/
+
+      - name: Save images for the next jobs
+        if: github.event_name != 'pull_request'
+        run: docker save $FRONTEND_IMAGE:$IMAGE_TAG $BACKEND_IMAGE:$IMAGE_TAG | gzip > images.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: docker-images
+          path: images.tar.gz
+          retention-days: 3
+
+      - name: Stop the app
+        if: always()
+        run: docker compose down -v
+
+  # ── Deploy to a Kubernetes cluster (Minikube inside the runner) ─────────────
+  deploy-kubernetes:
+    name: Deploy to Kubernetes (Minikube)
+    needs: [sonarqube, build-test-scan]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: docker-images
+      - name: Start Minikube
+        run: |
+          curl -sLo minikube https://storage.googleapis.com/minikube/releases/latest/minikube-linux-amd64
+          sudo install minikube /usr/local/bin/minikube
+          minikube start --driver=docker --cpus=2 --memory=4g
+          minikube addons enable metrics-server
+      - name: Load images into the cluster
+        run: |
+          gunzip -c images.tar.gz | docker load
+          minikube image load $FRONTEND_IMAGE:$IMAGE_TAG
+          minikube image load $BACKEND_IMAGE:$IMAGE_TAG
+      - name: Deploy manifests
+        run: |
+          mkdir -p /tmp/k8s && cp k8s/*.yaml /tmp/k8s/
+          sed -i "s|bunnyistekken/hackathon-frontend:IMAGE_TAG|$FRONTEND_IMAGE:$IMAGE_TAG|; s|bunnyistekken/hackathon-backend:IMAGE_TAG|$BACKEND_IMAGE:$IMAGE_TAG|; s|imagePullPolicy: Always|imagePullPolicy: IfNotPresent|" /tmp/k8s/*.yaml
+          kubectl apply -k /tmp/k8s
+          kubectl rollout status deployment/mysql -n hackathon --timeout=300s
+          kubectl rollout status deployment/backend -n hackathon --timeout=300s
+          kubectl rollout status deployment/frontend -n hackathon --timeout=180s
+      - name: Smoke test through the frontend service
+        run: |
+          URL=$(minikube service frontend -n hackathon --url)
+          curl -fsS "$URL/api/health"
+      - name: Scaling and self-healing demo
+        run: |
+          ./scripts/k8s-demo.sh scale
+          ./scripts/k8s-demo.sh heal
+          kubectl get all -n hackathon
+
+  # ── Push images to Amazon ECR (main branch only) ────────────────────────────
+  push-images:
+    name: Push images to Amazon ECR
+    needs: [sonarqube, build-test-scan]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.AWS_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    outputs:
+      registry: ${{ steps.ecr.outputs.registry }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: docker-images
+      - run: gunzip -c images.tar.gz | docker load
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Tag and push
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          for img in $FRONTEND_IMAGE $BACKEND_IMAGE; do
+            for tag in $IMAGE_TAG latest; do
+              docker tag $img:$IMAGE_TAG $REGISTRY/$img:$tag
+              docker push $REGISTRY/$img:$tag
+            done
+          done
+          echo "Pushed build $IMAGE_TAG to $REGISTRY" >> "$GITHUB_STEP_SUMMARY"
+
+  # ── Deploy to the EC2 app server (AWS SSM runs deploy.sh, no SSH key) ───────
+  deploy-ec2:
+    name: Deploy to EC2
+    needs: push-images
+    if: vars.DEPLOY_EC2 == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Run deploy.sh on the app server
+        run: |
+          ID=$(aws ec2 describe-instances --filters "Name=tag:Name,Values=hackathon-app" "Name=instance-state-name,Values=running" \
+               --query 'Reservations[0].Instances[0].InstanceId' --output text)
+          IP=$(aws ec2 describe-instances --instance-ids "$ID" --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)
+          CMD=$(aws ssm send-command --instance-ids "$ID" --document-name AWS-RunShellScript \
+                --parameters "commands=['/opt/hackathon/deploy.sh $IMAGE_TAG']" --query 'Command.CommandId' --output text)
+          aws ssm wait command-executed --command-id "$CMD" --instance-id "$ID" || true
+          aws ssm get-command-invocation --command-id "$CMD" --instance-id "$ID" --query StandardOutputContent --output text
+          STATUS=$(aws ssm get-command-invocation --command-id "$CMD" --instance-id "$ID" --query Status --output text)
+          echo "Deploy status: $STATUS"; [ "$STATUS" = "Success" ]
+          curl -fsS "http://$IP/api/health"
+          echo "Deployed build $IMAGE_TAG to http://$IP" >> "$GITHUB_STEP_SUMMARY"
+
+  # ── Roll the ECS service to the new :latest images ──────────────────────────
+  deploy-ecs:
+    name: Deploy to ECS Fargate
+    needs: push-images
+    if: vars.DEPLOY_ECS == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - run: |
+          aws ecs update-service --cluster hackathon-cluster --service hackathon-service --force-new-deployment >/dev/null
+          aws ecs wait services-stable --cluster hackathon-cluster --services hackathon-service
+          echo "ECS service is stable on build $IMAGE_TAG" >> "$GITHUB_STEP_SUMMARY"

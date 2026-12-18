@@ -1,0 +1,37 @@
+# Jenkins Configuration as Code: users, security and the pipeline job
+jenkins:
+  systemMessage: "Hackathon DevOps project: CI/CD for the 3-tier app (configured as code)"
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: true      # pipeline results visible without logging in (local lab)
+
+unclassified:
+  location:
+    url: "http://localhost:8080/"
+
+jobs:
+  - script: >
+      pipelineJob('hackathon-devops') {
+        description('Build, test, scan, push and deploy the Hackathon 3-tier app')
+        properties { disableConcurrentBuilds() }
+        triggers { pollSCM { scmpoll_spec('H/2 * * * *') } }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('https://github.com/Baqir988/devops-semester-project.git') }
+                branch('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(true)
+          }
+        }
+      }

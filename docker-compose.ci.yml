@@ -1,0 +1,9 @@
+# Used by Jenkins: same stack as docker-compose.yml but without host ports,
+# so a pipeline run never clashes with an app already running on the PC.
+services:
+  mysql:
+    ports: !reset []
+  backend:
+    ports: !reset []
+  frontend:
+    ports: !reset []

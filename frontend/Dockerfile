@@ -1,24 +1,29 @@
-# ──────────────────────────────────────────────
-# Stage 1: build stage (nothing to build for
-# a static site, but good practice to keep
-# the pattern consistent)
-# ──────────────────────────────────────────────
-FROM nginx:1.25-alpine
+# ─── Frontend: static SPA served by Nginx ─────────────────────────────────────
+# Built on Alpine's own nginx package, which gets security fixes faster than
+# the nginx:alpine image (Trivy found CRITICAL CVEs in nginx:1.28-alpine).
+FROM alpine:3.23
 
-# Remove default nginx config
-RUN rm -rf /etc/nginx/conf.d/* /etc/nginx/nginx.conf
+RUN apk upgrade --no-cache \
+ && apk add --no-cache nginx gettext-envsubst \
+ && rm -f /etc/nginx/http.d/default.conf \
+ && mkdir -p /etc/nginx/conf.d /etc/nginx/templates /usr/share/nginx/html /run/nginx \
+ && ln -sf /dev/stdout /var/log/nginx/access.log \
+ && ln -sf /dev/stderr /var/log/nginx/error.log
 
-# Copy custom nginx config
+# Where Nginx should proxy /api/ to (overridable at run time)
+ENV BACKEND_HOST=backend \
+    BACKEND_PORT=5000
+
 COPY nginx.conf /etc/nginx/nginx.conf
-
-# Copy static files
+COPY templates/ /etc/nginx/templates/
+COPY docker-entrypoint.sh /docker-entrypoint.sh
 COPY index.html /usr/share/nginx/html/index.html
+RUN chmod +x /docker-entrypoint.sh
 
-# Expose port
 EXPOSE 80
 
-# Healthcheck
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-  CMD wget -qO- http://localhost/index.html || exit 1
+  CMD wget -qO- http://127.0.0.1/healthz || exit 1
 
+ENTRYPOINT ["/docker-entrypoint.sh"]
 CMD ["nginx", "-g", "daemon off;"]

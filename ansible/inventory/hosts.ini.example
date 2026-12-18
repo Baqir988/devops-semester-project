@@ -1,0 +1,15 @@
+# Terraform writes the real inventory/hosts.ini — this is only an example
+[app]
+app-server ansible_host=203.0.113.10 private_ip=10.20.0.10
+
+[monitoring]
+monitoring-server ansible_host=203.0.113.20
+
+[all:vars]
+ansible_user=ubuntu
+ansible_ssh_private_key_file=keys/hackathon.pem
+aws_region=ap-southeast-2
+ecr_registry=123456789012.dkr.ecr.ap-southeast-2.amazonaws.com
+frontend_image=123456789012.dkr.ecr.ap-southeast-2.amazonaws.com/hackathon-frontend
+backend_image=123456789012.dkr.ecr.ap-southeast-2.amazonaws.com/hackathon-backend
+app_private_ip=10.20.0.10
