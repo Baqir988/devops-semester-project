@@ -68,7 +68,7 @@ resource "aws_vpc_security_group_egress_rule" "ecs_all" {
 locals {
   log_config = {
     logDriver = "awslogs"
-    options = {
+    options   = {
       "awslogs-group"         = aws_cloudwatch_log_group.ecs.name
       "awslogs-region"        = var.aws_region
       "awslogs-stream-prefix" = "app"
@@ -86,9 +86,9 @@ resource "aws_ecs_task_definition" "app" {
 
   container_definitions = jsonencode([
     {
-      name      = "mysql"
-      image     = "public.ecr.aws/docker/library/mysql:8.4"
-      essential = true
+      name        = "mysql"
+      image       = "public.ecr.aws/docker/library/mysql:8.4"
+      essential   = true
       environment = [
         { name = "MYSQL_ROOT_PASSWORD", value = random_password.ecs_db[0].result },
         { name = "MYSQL_DATABASE", value = "hackathon" },
@@ -105,10 +105,10 @@ resource "aws_ecs_task_definition" "app" {
       logConfiguration = local.log_config
     },
     {
-      name      = "backend"
-      image     = "${aws_ecr_repository.app["backend"].repository_url}:latest"
-      essential = true
-      dependsOn = [{ containerName = "mysql", condition = "HEALTHY" }]
+      name        = "backend"
+      image       = "${aws_ecr_repository.app["backend"].repository_url}:latest"
+      essential   = true
+      dependsOn   = [{ containerName = "mysql", condition = "HEALTHY" }]
       environment = [
         { name = "DB_HOST", value = "127.0.0.1" },
         { name = "DB_USER", value = "hackathon" },
@@ -119,12 +119,12 @@ resource "aws_ecs_task_definition" "app" {
       logConfiguration = local.log_config
     },
     {
-      name         = "frontend"
-      image        = "${aws_ecr_repository.app["frontend"].repository_url}:latest"
-      essential    = true
-      dependsOn    = [{ containerName = "backend", condition = "START" }]
-      portMappings = [{ containerPort = 80, protocol = "tcp" }]
-      environment  = [{ name = "BACKEND_HOST", value = "localhost" }]
+      name             = "frontend"
+      image            = "${aws_ecr_repository.app["frontend"].repository_url}:latest"
+      essential        = true
+      dependsOn        = [{ containerName = "backend", condition = "START" }]
+      portMappings     = [{ containerPort = 80, protocol = "tcp" }]
+      environment      = [{ name = "BACKEND_HOST", value = "localhost" }]
       logConfiguration = local.log_config
     },
   ])
