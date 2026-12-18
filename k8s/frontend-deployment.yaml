@@ -25,14 +25,23 @@ spec:
     spec:
       containers:
         - name: frontend
-          # Replaced by sed in the Jenkinsfile pipeline:
-          # sed -i 's|bunnyistekken|'$bunnyistekken'|g'
-          # sed -i 's|IMAGE_TAG|'$IMAGE_TAG'|g'
+          # IMAGE_TAG is replaced by the CI/CD pipeline with the build number
           image: bunnyistekken/hackathon-frontend:IMAGE_TAG
           imagePullPolicy: Always
           ports:
             - containerPort: 80
               name: http
+          env:
+            - name: BACKEND_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: BACKEND_HOST
+            - name: BACKEND_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: BACKEND_PORT
           resources:
             requests:
               cpu: "50m"
@@ -42,7 +51,7 @@ spec:
               memory: "128Mi"
           readinessProbe:
             httpGet:
-              path: /
+              path: /healthz
               port: 80
             initialDelaySeconds: 5
             periodSeconds: 10
@@ -50,7 +59,7 @@ spec:
             failureThreshold: 3
           livenessProbe:
             httpGet:
-              path: /
+              path: /healthz
               port: 80
             initialDelaySeconds: 15
             periodSeconds: 20
