@@ -10,7 +10,7 @@ mysql_password: "{{ lookup('ansible.builtin.password', 'credentials/mysql_passwo
 mysql_root_password: "{{ lookup('ansible.builtin.password', 'credentials/mysql_root_password length=24 chars=ascii_letters,digits') }}"
 
 node_exporter_version: v1.8.2
-cadvisor_version: v0.49.1
+cadvisor_version: v0.52.1
 
 prometheus_version: v2.55.1
 alertmanager_version: v0.27.0
