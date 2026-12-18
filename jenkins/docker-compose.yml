@@ -1,0 +1,43 @@
+# Local CI tools: Jenkins + SonarQube
+#   cd jenkins && docker compose up -d --build
+#   Jenkins   → http://localhost:8080
+#   SonarQube → http://localhost:9000
+name: devops-tools
+
+services:
+  jenkins:
+    build: .
+    container_name: jenkins            # the Jenkinsfile mounts this container's workspace volume
+    restart: unless-stopped
+    environment:
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?run ./init-env.sh first}
+    ports:
+      - "8080:8080"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [devops, minikube]
+
+  sonarqube:
+    image: sonarqube:community
+    container_name: sonarqube
+    restart: unless-stopped
+    environment:
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+    ports:
+      - "9000:9000"
+    volumes:
+      - sonar_data:/opt/sonarqube/data
+      - sonar_extensions:/opt/sonarqube/extensions
+    networks: [devops]
+
+volumes:
+  jenkins_home:
+  sonar_data:
+  sonar_extensions:
+
+networks:
+  devops:
+    name: devops
+  minikube:
+    external: true      # created by "minikube start --driver=docker"

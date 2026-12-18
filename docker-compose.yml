@@ -7,7 +7,6 @@ services:
   # ── Tier 3: Database ────────────────────────────────────────────────────────
   mysql:
     image: mysql:8.4
-    container_name: hackathon-mysql
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
@@ -32,7 +31,6 @@ services:
     build:
       context: ./backend
     image: ${BACKEND_IMAGE:-hackathon-backend}:${IMAGE_TAG:-local}
-    container_name: hackathon-backend
     restart: unless-stopped
     environment:
       DB_HOST: mysql
@@ -54,7 +52,6 @@ services:
     build:
       context: ./frontend
     image: ${FRONTEND_IMAGE:-hackathon-frontend}:${IMAGE_TAG:-local}
-    container_name: hackathon-frontend
     restart: unless-stopped
     environment:
       BACKEND_HOST: backend
