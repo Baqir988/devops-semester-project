@@ -151,6 +151,42 @@ Monitoring runs **separately from CI/CD**: on its own EC2 server on AWS, and in 
 - **Trivy** scans both images. Fixable CRITICAL CVEs fail the build. On the first run it blocked an `nginx` CVE; the frontend was moved to Alpine's patched nginx package (see PR #7).
 - No secrets in Git: AWS uses OIDC, DB/Grafana/Jenkins passwords are generated at run time, and state, keys and `.env` files are git-ignored.
 
+## Live environment (AWS, ap-southeast-2)
+
+| What | URL |
+|---|---|
+| Website (EC2) | http://3.27.213.250 |
+| Grafana (monitoring server) | http://16.176.167.147:3000 |
+| Prometheus | http://16.176.167.147:9090 |
+
+Run `terraform destroy` in `terraform/` when the project has been graded, to stop all AWS charges.
+
+## Screenshots
+
+All taken from the running project (full size in [`docs/screenshots/`](docs/screenshots/)).
+
+| What it shows | Screenshot |
+|---|---|
+| App running on AWS EC2 (deployed by the pipeline) | ![](docs/screenshots/01-app-running-on-aws-ec2.jpg) |
+| Grafana dashboard: application metrics | ![](docs/screenshots/02-grafana-dashboard-application.jpg) |
+| Pull requests: every module merged through a PR | ![](docs/screenshots/03-github-pull-requests.jpg) |
+| GitHub Actions pipeline: all stages green | ![](docs/screenshots/04-github-actions-pipeline-success.jpg) |
+| Playwright UI tests passing in CI | ![](docs/screenshots/05-playwright-ui-tests-passed.jpg) |
+| Trivy: no CRITICAL vulnerabilities | ![](docs/screenshots/06-trivy-scan-no-critical-vulnerabilities.jpg) |
+| Trivy blocking a build with CRITICAL CVEs (security gate working) | ![](docs/screenshots/07-trivy-blocked-build-critical-cves.jpg) |
+| Same app running on AWS ECS Fargate | ![](docs/screenshots/08-app-running-on-aws-ecs-fargate.jpg) |
+| ECS Fargate service running | ![](docs/screenshots/09-aws-ecs-fargate-service-running.jpg) |
+| EC2 servers created by Terraform | ![](docs/screenshots/10-aws-ec2-instances-created-by-terraform.jpg) |
+| Images pushed to Amazon ECR by the pipeline | ![](docs/screenshots/11-aws-ecr-images-pushed-by-pipeline.jpg) |
+| Grafana: server and container metrics | ![](docs/screenshots/12-grafana-servers-and-containers.jpg) |
+| Prometheus alert rules | ![](docs/screenshots/13-prometheus-alert-rules.jpg) |
+| Prometheus targets: all UP | ![](docs/screenshots/14-prometheus-targets-all-up.jpg) |
+| BackendDown alert firing (backend stopped on purpose) | ![](docs/screenshots/15-alert-backenddown-firing.jpg) |
+| Grafana showing the outage and firing alert | ![](docs/screenshots/16-grafana-shows-backend-down-alert.jpg) |
+| Kubernetes scaling (2 to 4 pods) and self-healing | ![](docs/screenshots/17-kubernetes-scaling-and-self-healing.jpg) |
+| Kubernetes pods, services and deployments | ![](docs/screenshots/18-kubernetes-pods-and-services.jpg) |
+| SonarQube quality gate passed | ![](docs/screenshots/19-sonarqube-quality-gate-passed.jpg) |
+
 ## Repository layout
 
 ```
