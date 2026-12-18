@@ -1,0 +1,80 @@
+---
+- name: Create monitoring folders
+  ansible.builtin.file:
+    path: "{{ monitoring_dir }}/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - prometheus
+    - alertmanager
+    - grafana/provisioning/datasources
+    - grafana/provisioning/dashboards
+    - grafana/dashboards
+
+- name: Prometheus config (scrapes the app server)
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: "{{ monitoring_dir }}/prometheus/prometheus.yml"
+    mode: "0644"
+  notify: Reload monitoring
+
+- name: Alert rules (shared with Kubernetes)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../monitoring/prometheus/alert-rules.yml"
+    dest: "{{ monitoring_dir }}/prometheus/alert-rules.yml"
+    mode: "0644"
+  notify: Reload monitoring
+
+- name: Alertmanager config
+  ansible.builtin.template:
+    src: alertmanager.yml.j2
+    dest: "{{ monitoring_dir }}/alertmanager/alertmanager.yml"
+    mode: "0644"
+  notify: Reload monitoring
+
+- name: Grafana datasource
+  ansible.builtin.template:
+    src: grafana-datasource.yml.j2
+    dest: "{{ monitoring_dir }}/grafana/provisioning/datasources/prometheus.yml"
+    mode: "0644"
+  notify: Reload monitoring
+
+- name: Grafana dashboard provider
+  ansible.builtin.template:
+    src: grafana-dashboards.yml.j2
+    dest: "{{ monitoring_dir }}/grafana/provisioning/dashboards/dashboards.yml"
+    mode: "0644"
+
+- name: Grafana dashboards (from the repository)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../monitoring/grafana/dashboards/"
+    dest: "{{ monitoring_dir }}/grafana/dashboards/"
+    mode: "0644"
+
+- name: Monitoring docker-compose file
+  ansible.builtin.template:
+    src: docker-compose.monitoring.yml.j2
+    dest: "{{ monitoring_dir }}/docker-compose.yml"
+    mode: "0640"
+  notify: Reload monitoring
+
+- name: Start Prometheus, Alertmanager, Grafana and node_exporter
+  ansible.builtin.command: docker compose up -d --remove-orphans
+  args:
+    chdir: "{{ monitoring_dir }}"
+  register: monitoring_up
+  changed_when: "'Started' in monitoring_up.stderr or 'Created' in monitoring_up.stderr"
+
+- name: Wait for Grafana
+  ansible.builtin.uri:
+    url: http://localhost:3000/api/health
+  register: monitoring_grafana
+  retries: 30
+  delay: 5
+  until: monitoring_grafana.status == 200
+
+- name: Show URLs
+  ansible.builtin.debug:
+    msg:
+      - "Grafana:    http://{{ ansible_host }}:3000  (dashboards open without login)"
+      - "Prometheus: http://{{ ansible_host }}:9090"
