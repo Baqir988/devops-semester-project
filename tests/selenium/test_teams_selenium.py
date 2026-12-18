@@ -22,7 +22,11 @@ def test_register_team_shows_in_list(driver, base_url):
     driver.find_element(By.ID, "project-idea").send_keys("Smart attendance with QR codes")
     driver.find_element(By.ID, "submit-btn").click()
 
-    WebDriverWait(driver, 10).until(
-        EC.presence_of_element_located((By.XPATH, f"//div[contains(@class,'team-item')][contains(., '{name}')]"))
+    # The list is re-rendered after saving, so wait for the text itself
+    # instead of holding on to an element that may be replaced.
+    WebDriverWait(driver, 15).until(
+        EC.text_to_be_present_in_element((By.ID, "teams-container"), name)
     )
-    assert name in driver.find_element(By.ID, "teams-container").text
+    WebDriverWait(driver, 10).until(
+        EC.visibility_of_element_located((By.XPATH, f"//div[contains(@class,'team-item')][contains(., '{name}')]"))
+    )

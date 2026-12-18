@@ -1,0 +1,106 @@
+# Step 2: starts everything that runs on this PC and writes a log Claude can read.
+#   Right-click this file → "Run with PowerShell"
+#   - the 3-tier app with docker compose           → http://localhost:8081
+#   - Minikube with the app (namespace hackathon)  → printed at the end
+#   - Prometheus + Grafana on Minikube (namespace monitoring)
+#   - Jenkins + SonarQube                          → http://localhost:8080 , http://localhost:9000
+
+$ErrorActionPreference = "Continue"
+$root = Split-Path -Parent $PSScriptRoot | Split-Path -Parent      # repo root
+$work = Split-Path -Parent $root                                   # D:\DevOps Semester project
+$log  = Join-Path $work "logs\2-start-local-devops.log"
+New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null
+Start-Transcript -Path $log -Force | Out-Null
+$env:Path = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User")
+
+function Step($t) { Write-Host ""; Write-Host "== $t" -ForegroundColor Cyan }
+
+Step "Checking tools"
+foreach ($c in "docker","minikube","kubectl","helm","git") {
+    if (Get-Command $c -ErrorAction SilentlyContinue) { Write-Host "  ok  $c" } else { Write-Host "  MISSING $c (run 1-install-tools.ps1)" -ForegroundColor Red; $missing = $true }
+}
+if ($missing) { Stop-Transcript | Out-Null; Read-Host "Press Enter to close"; exit 1 }
+
+Step "Waiting for Docker Desktop"
+if (-not (docker info 2>$null)) { Start-Process "C:\Program Files\Docker\Docker\Docker Desktop.exe" -ErrorAction SilentlyContinue }
+for ($i = 0; $i -lt 60; $i++) { docker info *> $null; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep 5 }
+docker version --format "Docker {{.Server.Version}}"
+
+Step "Updating the project from GitHub"
+Set-Location $root
+git pull
+
+Step "Module 2: running the 3 tiers with docker compose"
+docker compose up -d --build
+docker compose ps
+
+Step "Module 3: starting Minikube"
+minikube status *> $null
+if ($LASTEXITCODE -ne 0) { minikube start --driver=docker --cpus=4 --memory=8g }
+minikube addons enable metrics-server
+kubectl get nodes
+
+Step "Building the app images inside Minikube and deploying"
+docker build -t bunnyistekken/hackathon-frontend:local ./frontend
+docker build -t bunnyistekken/hackathon-backend:local ./backend
+minikube image load bunnyistekken/hackathon-frontend:local
+minikube image load bunnyistekken/hackathon-backend:local
+$tmp = Join-Path $env:TEMP "k8s-deploy"
+Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+Copy-Item -Recurse k8s $tmp
+Get-ChildItem "$tmp\*.yaml" | ForEach-Object {
+    (Get-Content $_) -replace 'IMAGE_TAG','local' -replace 'imagePullPolicy: Always','imagePullPolicy: IfNotPresent' | Set-Content $_
+}
+kubectl apply -k $tmp
+kubectl rollout status deployment/mysql    -n hackathon --timeout=300s
+kubectl rollout status deployment/backend  -n hackathon --timeout=300s
+kubectl rollout status deployment/frontend -n hackathon --timeout=180s
+kubectl get all,pvc,configmap,secret,hpa -n hackathon
+
+Step "Module 3 demo: scaling (2 -> 4 backend pods)"
+kubectl scale deployment/backend --replicas=4 -n hackathon
+kubectl rollout status deployment/backend -n hackathon --timeout=180s
+kubectl get pods -n hackathon -l app=backend -o wide
+
+Step "Module 3 demo: self-healing (delete a pod, Kubernetes recreates it)"
+$pod = kubectl get pods -n hackathon -l app=backend -o jsonpath='{.items[0].metadata.name}'
+kubectl delete pod $pod -n hackathon --wait=false
+Start-Sleep 3
+kubectl get pods -n hackathon -l app=backend
+kubectl rollout status deployment/backend -n hackathon --timeout=180s
+kubectl get pods -n hackathon -l app=backend
+
+Step "Module 7: Prometheus + Grafana in the monitoring namespace"
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts 2>$null
+helm repo update
+helm upgrade --install monitoring prometheus-community/kube-prometheus-stack --namespace monitoring --create-namespace -f k8s/monitoring/kube-prometheus-values.yaml --wait --timeout 15m
+kubectl apply -f k8s/monitoring/servicemonitor-backend.yaml
+kubectl apply -f k8s/monitoring/prometheusrule.yaml
+kubectl create configmap hackathon-dashboard -n monitoring --from-file=monitoring/grafana/dashboards/hackathon-overview.json --dry-run=client -o yaml | kubectl apply -f -
+kubectl label configmap hackathon-dashboard -n monitoring grafana_dashboard=1 --overwrite
+kubectl get pods -n monitoring
+
+Step "Module 5 + 8: Jenkins and SonarQube"
+Set-Location (Join-Path $root "jenkins")
+& .\init-env.ps1
+docker compose up -d --build
+for ($i = 0; $i -lt 60; $i++) { try { Invoke-WebRequest -UseBasicParsing http://localhost:8080/login -TimeoutSec 5 | Out-Null; break } catch { Start-Sleep 5 } }
+docker exec jenkins bootstrap-sonar.sh
+& .\connect-minikube.ps1
+Set-Location $root
+
+Step "Port-forwards for the browser (kept open in the background)"
+Start-Process -WindowStyle Minimized kubectl -ArgumentList "port-forward -n hackathon svc/frontend 30080:80"
+Start-Process -WindowStyle Minimized kubectl -ArgumentList "port-forward -n monitoring svc/monitoring-grafana 32000:80"
+Start-Process -WindowStyle Minimized kubectl -ArgumentList "port-forward -n monitoring svc/monitoring-kube-prometheus-prometheus 32090:9090"
+
+Step "All set"
+Write-Host "  App (docker compose):   http://localhost:8081"
+Write-Host "  App (Kubernetes):       http://localhost:30080"
+Write-Host "  Grafana (Kubernetes):   http://localhost:32000"
+Write-Host "  Prometheus (Kubernetes):http://localhost:32090"
+Write-Host "  Jenkins:                http://localhost:8080   (job: hackathon-devops)"
+Write-Host "  SonarQube:              http://localhost:9000"
+Write-Host "Log saved to $log"
+Stop-Transcript | Out-Null
+Read-Host "Press Enter to close (the port-forward windows must stay open)"

@@ -630,7 +630,7 @@
     },
     {
       "id": 13,
-      "title": "Container CPU",
+      "title": "Container CPU (Docker: short container ID, Kubernetes: container name)",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -649,8 +649,8 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{name=~\".+\"}[2m]))",
-          "legendFormat": "{{name}}"
+          "expr": "sum by (container) (label_replace(rate(container_cpu_usage_seconds_total{id=~\"/system.slice/docker-.*\"}[2m]), \"container\", \"$1\", \"id\", \"/system.slice/docker-(.{12}).*\")) or sum by (container) (rate(container_cpu_usage_seconds_total{container!=\"\", container!=\"POD\"}[2m]))",
+          "legendFormat": "{{container}}"
         }
       ],
       "fieldConfig": {
@@ -675,7 +675,7 @@
     },
     {
       "id": 14,
-      "title": "Container memory",
+      "title": "Container memory (Docker: short container ID, Kubernetes: container name)",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -694,8 +694,8 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "sum by (name) (container_memory_working_set_bytes{name=~\".+\"})",
-          "legendFormat": "{{name}}"
+          "expr": "sum by (container) (label_replace(container_memory_working_set_bytes{id=~\"/system.slice/docker-.*\"}, \"container\", \"$1\", \"id\", \"/system.slice/docker-(.{12}).*\")) or sum by (container) (container_memory_working_set_bytes{container!=\"\", container!=\"POD\"})",
+          "legendFormat": "{{container}}"
         }
       ],
       "fieldConfig": {
