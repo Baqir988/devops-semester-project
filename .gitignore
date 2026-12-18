@@ -44,3 +44,10 @@ logs/
 /tmp/
 *.tmp
 validate-tmp/
+
+# Test output
+tests/playwright/playwright-report/
+tests/playwright/test-results/
+tests/playwright/results/
+.pytest_cache/
+__pycache__/

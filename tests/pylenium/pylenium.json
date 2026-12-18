@@ -1,0 +1,11 @@
+{
+  "driver": {
+    "browser": "chrome",
+    "remote_url": "",
+    "wait_time": 10,
+    "page_load_wait_time": 30,
+    "options": ["headless=new", "no-sandbox", "disable-dev-shm-usage", "window-size=1366,900"]
+  },
+  "logging": { "screenshots_on": true, "pylog_level": "INFO" },
+  "viewport": { "maximize": false, "width": 1366, "height": 900 }
+}
