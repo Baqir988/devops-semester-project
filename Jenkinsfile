@@ -94,16 +94,23 @@ pipeline {
 
         stage('Push to Docker Hub') {
             steps {
-                withCredentials([usernamePassword(credentialsId: 'dockerhub-creds',
-                                                  usernameVariable: 'DH_USER', passwordVariable: 'DH_PASS')]) {
-                    sh '''
-                        echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin
-                        for img in $FRONTEND_IMAGE $BACKEND_IMAGE; do
-                            docker push $img:$IMAGE_TAG
-                            docker push $img:latest
-                        done
-                        docker logout
-                    '''
+                script {
+                    try {
+                        withCredentials([usernamePassword(credentialsId: 'dockerhub-creds',
+                                                          usernameVariable: 'DH_USER', passwordVariable: 'DH_PASS')]) {
+                            sh '''
+                                echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin
+                                for img in $FRONTEND_IMAGE $BACKEND_IMAGE; do
+                                    docker push $img:$IMAGE_TAG
+                                    docker push $img:latest
+                                done
+                                docker logout
+                            '''
+                        }
+                    } catch (err) {
+                        // No Docker Hub credential yet: Minikube still gets the images directly (next stage)
+                        unstable("Docker Hub push skipped: add the 'dockerhub-creds' credential in Jenkins to enable it")
+                    }
                 }
             }
         }
@@ -112,8 +119,12 @@ pipeline {
             steps {
                 sh '''
                     kubectl cluster-info
+                    # Copy the new images straight into Minikube's container runtime
+                    for img in $FRONTEND_IMAGE $BACKEND_IMAGE; do
+                        docker save $img:$IMAGE_TAG | docker exec -i minikube docker load
+                    done
                     rm -rf k8s-deploy && cp -r k8s k8s-deploy
-                    sed -i "s|IMAGE_TAG|$IMAGE_TAG|g; s|bunnyistekken|$DOCKERHUB_USER|g" k8s-deploy/*.yaml
+                    sed -i "s|IMAGE_TAG|$IMAGE_TAG|g; s|bunnyistekken|$DOCKERHUB_USER|g; s|imagePullPolicy: Always|imagePullPolicy: IfNotPresent|" k8s-deploy/*.yaml
                     kubectl apply -k k8s-deploy
                 '''
             }
