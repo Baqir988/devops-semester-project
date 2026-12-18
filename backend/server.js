@@ -3,8 +3,10 @@
 const express = require('express');
 const mysql   = require('mysql2/promise');
 const cors    = require('cors');
+const client  = require('prom-client');
 
 const app  = express();
+app.disable('x-powered-by');
 const PORT = process.env.PORT || 5000;
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
@@ -12,9 +14,58 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Request logger
-app.use((req, _res, next) => {
-  console.log(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl}`);
+// ─── Prometheus metrics ───────────────────────────────────────────────────────
+const register = new client.Registry();
+register.setDefaultLabels({ app: 'hackathon-backend' });
+client.collectDefaultMetrics({ register });   // CPU, memory, event loop, GC
+
+const httpRequestsTotal = new client.Counter({
+  name: 'http_requests_total',
+  help: 'Total number of HTTP requests',
+  labelNames: ['method', 'route', 'status'],
+  registers: [register],
+});
+
+const httpRequestDuration = new client.Histogram({
+  name: 'http_request_duration_seconds',
+  help: 'HTTP request duration (response time) in seconds',
+  labelNames: ['method', 'route', 'status'],
+  buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5],
+  registers: [register],
+});
+
+const dbUp = new client.Gauge({
+  name: 'hackathon_db_up',
+  help: '1 if the database answered the last health check, 0 otherwise',
+  registers: [register],
+});
+
+new client.Gauge({
+  name: 'hackathon_teams_registered',
+  help: 'Number of teams currently registered',
+  registers: [register],
+  async collect() {
+    if (!pool) return;
+    try {
+      const [rows] = await pool.execute('SELECT COUNT(*) AS c FROM teams');
+      this.set(rows[0].c);
+    } catch { /* DB down: keep last value */ }
+  },
+});
+
+// Request logger + metrics
+app.use((req, res, next) => {
+  const end = httpRequestDuration.startTimer();
+  res.on('finish', () => {
+    // Use the matched route (e.g. /api/teams/:id) so labels stay low-cardinality
+    const route = req.route ? req.baseUrl + req.route.path : (req.path === '/metrics' ? '/metrics' : 'unmatched');
+    const labels = { method: req.method, route, status: res.statusCode };
+    httpRequestsTotal.inc(labels);
+    end(labels);
+  });
+  if (req.path !== '/metrics' && req.path !== '/api/health') {
+    console.log(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl}`);
+  }
   next();
 });
 
@@ -69,12 +120,20 @@ async function initDB(maxRetries = 30, delayMs = 3000) {
 
 // ─── Routes ──────────────────────────────────────────────────────────────────
 
+// Prometheus scrape endpoint
+app.get('/metrics', async (_req, res) => {
+  res.set('Content-Type', register.contentType);
+  res.end(await register.metrics());
+});
+
 // Health check
 app.get('/api/health', async (_req, res) => {
   try {
     await pool.execute('SELECT 1');
+    dbUp.set(1);
     res.json({ status: 'ok', db: 'connected', timestamp: new Date().toISOString() });
   } catch (err) {
+    dbUp.set(0);
     res.status(503).json({ status: 'error', db: 'disconnected', error: err.message });
   }
 });

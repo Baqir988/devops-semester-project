@@ -34,7 +34,7 @@ desktop.ini
 *~
 
 # Docker
-.dockerignore
+# (.dockerignore files are committed on purpose)
 
 # Logs
 logs/
