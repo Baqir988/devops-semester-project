@@ -15,8 +15,20 @@ Write-Host "== Enabling WSL 2 (needed by Docker Desktop)" -ForegroundColor Cyan
 wsl --install --no-distribution 2>$null
 wsl --update 2>$null
 
+# C: is small on this PC, so Docker Desktop and all its images/containers go to D:
+$dockerDir  = "D:\DevTools\DockerDesktop"
+$dockerData = "D:\DevTools\DockerData"
+$minikube   = "D:\DevTools\minikube"
+New-Item -ItemType Directory -Force $dockerDir, $dockerData, $minikube | Out-Null
+
+Write-Host "== Installing Docker Desktop to $dockerDir (data in $dockerData)" -ForegroundColor Cyan
+winget install --id Docker.DockerDesktop -e --silent --accept-package-agreements --accept-source-agreements `
+    --override "install --quiet --accept-license --installation-dir=$dockerDir --wsl-default-data-root=$dockerData"
+
+# Minikube keeps its cluster in MINIKUBE_HOME, so put it on D: as well
+[Environment]::SetEnvironmentVariable("MINIKUBE_HOME", $minikube, "User")
+
 $tools = @(
-    @{ id = "Docker.DockerDesktop"; name = "Docker Desktop" },
     @{ id = "Kubernetes.minikube";  name = "Minikube" },
     @{ id = "Kubernetes.kubectl";   name = "kubectl" },
     @{ id = "Helm.Helm";            name = "Helm" },
@@ -31,6 +43,7 @@ Write-Host ""
 Write-Host "Done. Next:" -ForegroundColor Green
 Write-Host "  1. Restart Windows if Docker Desktop asked for it."
 Write-Host "  2. Open Docker Desktop once and wait until it says 'Engine running'."
+Write-Host "     Check Settings > Resources > Advanced: 'Disk image location' should be D:\DevTools\DockerData"
 Write-Host "  3. Run 2-start-local-devops.ps1"
 Stop-Transcript | Out-Null
 Read-Host "Press Enter to close"
