@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Managed by Ansible. Pulls the given image tag from ECR and restarts the app.
+# Called by Ansible and by the CI/CD pipeline (through AWS SSM, no SSH key needed).
+#   ./deploy.sh 42      → deploy build 42
+set -euo pipefail
+cd "{{ app_dir }}"
+TAG="${1:-latest}"
+export PATH="$PATH:/snap/bin"
+
+echo "==> Logging in to ECR with the instance role"
+aws ecr get-login-password --region "{{ aws_region }}" \
+  | docker login --username AWS --password-stdin "{{ ecr_registry }}" >/dev/null
+
+echo "==> Deploying image tag: $TAG"
+sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=${TAG}/" .env
+docker compose pull --quiet
+docker compose up -d --remove-orphans
+docker image prune -f >/dev/null
+
+echo "==> Waiting for health check"
+for i in $(seq 1 30); do
+  if curl -fsS http://localhost/api/health >/dev/null; then
+    echo "==> Deployed $TAG successfully"
+    docker compose ps
+    exit 0
+  fi
+  sleep 5
+done
+echo "!! App did not become healthy" >&2
+docker compose ps
+docker compose logs --tail=50 backend
+exit 1
