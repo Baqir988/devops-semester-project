@@ -1,0 +1,7 @@
+---
+- name: Reload monitoring
+  ansible.builtin.command: docker compose restart
+  args:
+    chdir: "{{ monitoring_dir }}"
+  changed_when: true
+  failed_when: false

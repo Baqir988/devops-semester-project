@@ -13,3 +13,9 @@
   become: true
   roles:
     - app
+
+- name: Monitoring server (Prometheus + Grafana)
+  hosts: monitoring
+  become: true
+  roles:
+    - monitoring

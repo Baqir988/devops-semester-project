@@ -1,0 +1,10 @@
+# Managed by Ansible. Alerts are shown in Alertmanager (:9093) and Grafana.
+# Add an e-mail / Slack receiver here to get notifications.
+route:
+  receiver: default
+  group_by: [alertname]
+  group_wait: 30s
+  repeat_interval: 4h
+
+receivers:
+  - name: default
