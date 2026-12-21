@@ -186,13 +186,12 @@ pipeline {
         stage('Monitoring (Prometheus + Grafana)') {
             steps {
                 sh '''
-                    if ! helm status monitoring -n monitoring >/dev/null 2>&1; then
-                        helm repo add prometheus-community https://prometheus-community.github.io/helm-charts >/dev/null
-                        helm repo update >/dev/null
-                        helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
-                          --namespace monitoring --create-namespace \
-                          -f k8s/monitoring/kube-prometheus-values.yaml --wait --timeout 20m
-                    fi
+                    helm repo add prometheus-community https://prometheus-community.github.io/helm-charts >/dev/null 2>&1 || true
+                    helm repo update >/dev/null
+                    # install the first time, apply value changes afterwards
+                    helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
+                      --namespace monitoring --create-namespace \
+                      -f k8s/monitoring/kube-prometheus-values.yaml --wait --timeout 20m
                     kubectl apply -f k8s/monitoring/servicemonitor-backend.yaml
                     kubectl apply -f k8s/monitoring/prometheusrule.yaml
                     kubectl create configmap hackathon-dashboard -n monitoring \
