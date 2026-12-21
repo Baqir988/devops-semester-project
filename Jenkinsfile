@@ -14,11 +14,15 @@ pipeline {
         SONAR_HOST_URL  = 'http://sonarqube:9000'
         TRIVY_IMAGE     = 'aquasec/trivy:0.58.1'
         PLAYWRIGHT_IMAGE = 'mcr.microsoft.com/playwright:v1.66.1-noble'
+        // local Kubernetes (kind) managed by this pipeline; tools are cached in the Jenkins volume
+        KIND_CLUSTER    = 'hackathon'
+        KUBECONFIG      = '/var/jenkins_home/.kube/config'
+        PATH            = "/var/jenkins_home/bin:${env.PATH}"
     }
 
     options {
         buildDiscarder(logRotator(numToKeepStr: '15'))
-        timeout(time: 45, unit: 'MINUTES')
+        timeout(time: 60, unit: 'MINUTES')
         disableConcurrentBuilds()
         timestamps()
     }
@@ -115,37 +119,86 @@ pipeline {
                         }
                     } catch (err) {
                         // No Docker Hub credential yet: Minikube still gets the images directly (next stage)
-                        unstable("Docker Hub push skipped: add the 'dockerhub-creds' credential in Jenkins to enable it")
+                        echo "Docker Hub push skipped: add the 'dockerhub-creds' credential in Jenkins to enable it. Images still go to the local Kubernetes cluster."
                     }
                 }
+            }
+        }
+
+        stage('Kubernetes Cluster (kind)') {
+            steps {
+                sh '''
+                    mkdir -p /var/jenkins_home/bin /var/jenkins_home/.kube
+                    # Tools, downloaded once
+                    [ -x /var/jenkins_home/bin/kind ] || { curl -fsSLo /var/jenkins_home/bin/kind https://kind.sigs.k8s.io/dl/v0.25.0/kind-linux-amd64 && chmod +x /var/jenkins_home/bin/kind; }
+                    [ -x /var/jenkins_home/bin/helm ] || { curl -fsSL https://get.helm.sh/helm-v3.16.3-linux-amd64.tar.gz | tar -xz -C /tmp && mv /tmp/linux-amd64/helm /var/jenkins_home/bin/helm; }
+
+                    # Create the cluster on first run; start it again after a PC reboot
+                    if ! kind get clusters 2>/dev/null | grep -qx "$KIND_CLUSTER"; then
+                        kind create cluster --config jenkins/kind-cluster.yaml --wait 180s
+                    fi
+                    docker start ${KIND_CLUSTER}-control-plane >/dev/null 2>&1 || true
+
+                    # Jenkins talks to the cluster over Docker's "kind" network
+                    docker network connect kind jenkins 2>/dev/null || true
+                    kind get kubeconfig --name "$KIND_CLUSTER" --internal > "$KUBECONFIG"
+                    for i in $(seq 1 30); do kubectl get nodes >/dev/null 2>&1 && break; sleep 5; done
+                    kubectl get nodes -o wide
+
+                    # metrics-server (needed by the HorizontalPodAutoscaler)
+                    if ! kubectl get deploy metrics-server -n kube-system >/dev/null 2>&1; then
+                        kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.7.2/components.yaml
+                        kubectl patch deployment metrics-server -n kube-system --type=json \
+                          -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+                    fi
+                '''
             }
         }
 
         stage('Deploy to Kubernetes') {
             steps {
                 sh '''
-                    kubectl cluster-info
-                    # Minikube has its own image store: copy the new images in.
-                    # Docker Desktop Kubernetes shares Docker's images, so nothing to copy.
-                    if docker ps --format '{{.Names}}' | grep -qx minikube; then
-                        for img in $FRONTEND_IMAGE $BACKEND_IMAGE; do
-                            docker save $img:$IMAGE_TAG | docker exec -i minikube docker load
-                        done
-                    fi
-                    rm -rf k8s-deploy && cp -r k8s k8s-deploy
+                    # Copy this build's images into the cluster
+                    kind load docker-image $FRONTEND_IMAGE:$IMAGE_TAG $BACKEND_IMAGE:$IMAGE_TAG --name "$KIND_CLUSTER"
+                    rm -rf k8s-deploy && cp -r k8s k8s-deploy && rm -rf k8s-deploy/monitoring
                     sed -i "s|IMAGE_TAG|$IMAGE_TAG|g; s|bunnyistekken|$DOCKERHUB_USER|g; s|imagePullPolicy: Always|imagePullPolicy: IfNotPresent|" k8s-deploy/*.yaml
                     kubectl apply -k k8s-deploy
+                    kubectl rollout status deployment/mysql    -n $K8S_NAMESPACE --timeout=300s
+                    kubectl rollout status deployment/backend  -n $K8S_NAMESPACE --timeout=300s
+                    kubectl rollout status deployment/frontend -n $K8S_NAMESPACE --timeout=180s
                 '''
             }
         }
 
-        stage('Verify') {
+        stage('Verify: Scaling + Self-healing') {
             steps {
                 sh '''
-                    kubectl rollout status deployment/mysql    -n $K8S_NAMESPACE --timeout=300s
-                    kubectl rollout status deployment/backend  -n $K8S_NAMESPACE --timeout=300s
-                    kubectl rollout status deployment/frontend -n $K8S_NAMESPACE --timeout=180s
-                    kubectl get pods,svc,hpa -n $K8S_NAMESPACE -o wide
+                    kubectl get pods,svc,hpa,configmap,pvc -n $K8S_NAMESPACE -o wide
+                    ./scripts/k8s-demo.sh scale
+                    ./scripts/k8s-demo.sh heal
+                    # back to the normal size (the autoscaler keeps 2 to 5)
+                    kubectl scale deployment/backend --replicas=2 -n $K8S_NAMESPACE
+                    curl -fsS http://${KIND_CLUSTER}-control-plane:30080/api/health
+                '''
+            }
+        }
+
+        stage('Monitoring (Prometheus + Grafana)') {
+            steps {
+                sh '''
+                    if ! helm status monitoring -n monitoring >/dev/null 2>&1; then
+                        helm repo add prometheus-community https://prometheus-community.github.io/helm-charts >/dev/null
+                        helm repo update >/dev/null
+                        helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
+                          --namespace monitoring --create-namespace \
+                          -f k8s/monitoring/kube-prometheus-values.yaml --wait --timeout 20m
+                    fi
+                    kubectl apply -f k8s/monitoring/servicemonitor-backend.yaml
+                    kubectl apply -f k8s/monitoring/prometheusrule.yaml
+                    kubectl create configmap hackathon-dashboard -n monitoring \
+                      --from-file=monitoring/grafana/dashboards/hackathon-overview.json --dry-run=client -o yaml \
+                      | kubectl label --local -f - grafana_dashboard=1 -o yaml | kubectl apply -f -
+                    kubectl get pods -n monitoring
                 '''
             }
         }
@@ -157,7 +210,7 @@ pipeline {
             sh 'docker image prune -f --filter "until=24h" || true'
         }
         success {
-            echo "Build #${BUILD_NUMBER} deployed. Open the app with: minikube service frontend -n hackathon --url"
+            echo "Build #${BUILD_NUMBER} deployed. App: http://localhost:30080  Grafana: http://localhost:32000  Prometheus: http://localhost:32090"
         }
         failure {
             echo "Build #${BUILD_NUMBER} failed. The stage marked red shows why; nothing was deployed."

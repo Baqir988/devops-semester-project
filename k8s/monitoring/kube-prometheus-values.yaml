@@ -31,3 +31,8 @@ alertmanager:
   service:
     type: NodePort
     nodePort: 32093
+
+# node-exporter cannot mount the host root filesystem inside kind / Docker Desktop
+prometheus-node-exporter:
+  hostRootFsMount:
+    enabled: false

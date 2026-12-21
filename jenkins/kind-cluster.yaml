@@ -1,0 +1,14 @@
+# Local Kubernetes cluster that Jenkins creates on this PC (kind = Kubernetes IN Docker).
+# NodePorts are published to Windows localhost so the app and dashboards open in a browser.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: hackathon
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30080   # app (frontend NodePort)
+        hostPort: 30080
+      - containerPort: 32000   # Grafana
+        hostPort: 32000
+      - containerPort: 32090   # Prometheus
+        hostPort: 32090
