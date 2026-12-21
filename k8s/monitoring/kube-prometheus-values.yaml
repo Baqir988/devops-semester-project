@@ -36,3 +36,14 @@ alertmanager:
 prometheus-node-exporter:
   hostRootFsMount:
     enabled: false
+
+# In kind (and Minikube) these control-plane parts only listen on the node's localhost,
+# so Prometheus cannot scrape them and would raise false "TargetDown" alerts.
+kubeScheduler:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false
