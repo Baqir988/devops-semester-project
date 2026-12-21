@@ -12,9 +12,15 @@ $log  = Join-Path $work "logs\2-start-local-devops.log"
 New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null
 Start-Transcript -Path $log -Force | Out-Null
 $env:Path = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User")
-# Keep the Minikube cluster on D: (C: is nearly full on this PC)
-$env:MINIKUBE_HOME = "D:\DevTools\minikube"
-New-Item -ItemType Directory -Force $env:MINIKUBE_HOME | Out-Null
+# Minikube's cluster disk lives inside Docker (already on D:). Its small home folder (~1 GB)
+# stays in the default place: Windows refused to set SSH-key permissions under D:\DevTools\minikube.
+if (Test-Path "D:\DevTools\minikube\profiles\minikube") {
+    Write-Host "Removing the earlier failed Minikube attempt..."
+    $env:MINIKUBE_HOME = "D:\DevTools\minikube"; minikube delete 2>$null
+    Remove-Item -Recurse -Force "D:\DevTools\minikube" -ErrorAction SilentlyContinue
+}
+Remove-Item Env:MINIKUBE_HOME -ErrorAction SilentlyContinue
+[Environment]::SetEnvironmentVariable("MINIKUBE_HOME", $null, "User")
 
 function Step($t) { Write-Host ""; Write-Host "== $t" -ForegroundColor Cyan }
 
@@ -50,20 +56,33 @@ docker version --format "Docker {{.Server.Version}}"
 Step "Updating the project from GitHub"
 Set-Location $root
 git pull
+# Re-checkout with Linux line endings for scripts that run inside containers (.gitattributes)
+git rm -r -q --cached .
+git reset -q --hard
 
 Step "Module 2: running the 3 tiers with docker compose"
-docker compose up -d --build
+# Retry the build: some package downloads time out on slow connections
+for ($i = 1; $i -le 3; $i++) {
+    docker compose up -d --build
+    if ($LASTEXITCODE -eq 0) { break }
+    Write-Host "Build failed (try $i of 3), retrying in 15 seconds..." -ForegroundColor Yellow
+    Start-Sleep 15
+}
 docker compose ps
 
 Step "Module 3: starting Minikube"
 minikube status *> $null
-if ($LASTEXITCODE -ne 0) { minikube start --driver=docker --cpus=4 --memory=8g --disk-size=20g }
+if ($LASTEXITCODE -ne 0) {
+    minikube delete 2>$null
+    minikube start --driver=docker --cpus=4 --memory=8g --disk-size=20g
+}
 minikube addons enable metrics-server
 kubectl get nodes
 
 Step "Building the app images inside Minikube and deploying"
-docker build -t bunnyistekken/hackathon-frontend:local ./frontend
-docker build -t bunnyistekken/hackathon-backend:local ./backend
+# Reuse the images docker compose just built
+docker tag hackathon-frontend:local bunnyistekken/hackathon-frontend:local
+docker tag hackathon-backend:local  bunnyistekken/hackathon-backend:local
 minikube image load bunnyistekken/hackathon-frontend:local
 minikube image load bunnyistekken/hackathon-backend:local
 $tmp = Join-Path $env:TEMP "k8s-deploy"
@@ -104,7 +123,7 @@ kubectl get pods -n monitoring
 Step "Module 5 + 8: Jenkins and SonarQube"
 Set-Location (Join-Path $root "jenkins")
 & .\init-env.ps1
-docker compose up -d --build
+docker compose up -d --build --force-recreate
 for ($i = 0; $i -lt 60; $i++) { try { Invoke-WebRequest -UseBasicParsing http://localhost:8080/login -TimeoutSec 5 | Out-Null; break } catch { Start-Sleep 5 } }
 docker exec jenkins bootstrap-sonar.sh
 & .\connect-minikube.ps1

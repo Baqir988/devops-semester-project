@@ -3,8 +3,10 @@
 # the nginx:alpine image (Trivy found CRITICAL CVEs in nginx:1.28-alpine).
 FROM alpine:3.23
 
-RUN apk upgrade --no-cache \
- && apk add --no-cache nginx gettext-envsubst \
+# Retries: the Alpine mirror can be slow or time out on some connections
+RUN for i in 1 2 3; do apk upgrade --no-cache && apk add --no-cache nginx gettext-envsubst && break; \
+      echo "apk failed (try $i), retrying in 10s"; sleep 10; done \
+ && command -v nginx \
  && rm -f /etc/nginx/http.d/default.conf \
  && mkdir -p /etc/nginx/conf.d /etc/nginx/templates /usr/share/nginx/html /run/nginx \
  && ln -sf /dev/stdout /var/log/nginx/access.log \
