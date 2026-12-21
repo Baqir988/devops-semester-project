@@ -34,7 +34,11 @@ pipeline {
         stage('SonarQube Analysis') {
             steps {
                 sh '''
+                    set +x   # never print the token in the build log
                     export SONAR_TOKEN=$(cat /var/jenkins_home/secrets/sonar-token)
+                    set -x
+                    # the scanner container runs as a normal user: give it writable cache/work folders
+                    mkdir -p .sonar .scannerwork && chmod 777 .sonar .scannerwork
                     docker run --rm --network devops --volumes-from jenkins -w "$WORKSPACE" \
                         -e SONAR_HOST_URL -e SONAR_TOKEN -e SONAR_USER_HOME="$WORKSPACE/.sonar" \
                         sonarsource/sonar-scanner-cli:latest \
