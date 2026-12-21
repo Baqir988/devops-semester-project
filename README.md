@@ -122,7 +122,7 @@ minikube start --driver=docker
 cd jenkins && ./init-env.sh            # or init-env.ps1 on Windows
 docker compose up -d --build           # Jenkins :8080, SonarQube :9000
 docker exec jenkins bootstrap-sonar.sh # one-time SonarQube token
-./connect-minikube.ps1                 # lets Jenkins deploy to Minikube
+./connect-k8s.ps1                      # lets Jenkins deploy to Minikube or Docker Desktop Kubernetes
 ```
 
 Add a Jenkins credential `dockerhub-creds` (Docker Hub user + access token) for the push stage.
