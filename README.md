@@ -115,17 +115,27 @@ Checkout → SonarQube → Build images → UI tests → Trivy → Push images �
 | Deploy to EC2 | AWS SSM runs `deploy.sh <build>` on the app server, then a health check |
 | Deploy to ECS | rolls the Fargate service (when `DEPLOY_ECS=true`) |
 
-**Jenkins** (`Jenkinsfile`, `jenkins/`) runs locally with SonarQube, fully configured as code (JCasC + Job DSL):
+**Jenkins** (`Jenkinsfile`, `jenkins/`) runs locally with SonarQube, fully configured as code (JCasC + Job DSL). It polls `main` every 2 minutes and runs these stages:
+
+`Checkout → SonarQube Analysis → Build Docker Images → UI Tests (Playwright) → Trivy Image Scan → Push to Docker Hub → Kubernetes Cluster (kind) → Deploy to Kubernetes → Verify: Scaling + Self-healing → Monitoring (Prometheus + Grafana)`
+
+The pipeline creates its own local Kubernetes cluster with [kind](https://kind.sigs.k8s.io/) (Kubernetes in Docker, config in `jenkins/kind-cluster.yaml`), loads the build's images into it, deploys, scales the backend, deletes a pod to show self-healing, and installs kube-prometheus-stack. Published on the PC:
+
+| What | URL |
+|---|---|
+| Jenkins | http://localhost:8080/job/hackathon-devops/ |
+| SonarQube | http://localhost:9000/dashboard?id=hackathon-devops |
+| App on Kubernetes | http://localhost:30080 |
+| Grafana on Kubernetes | http://localhost:32000/d/hackathon-overview |
+| Prometheus on Kubernetes | http://localhost:32090 |
 
 ```bash
-minikube start --driver=docker
-cd jenkins && ./init-env.sh            # or init-env.ps1 on Windows
+cd jenkins && ./init-env.sh            # or init-env.ps1 on Windows (random admin password in jenkins/.env)
 docker compose up -d --build           # Jenkins :8080, SonarQube :9000
 docker exec jenkins bootstrap-sonar.sh # one-time SonarQube token
-./connect-k8s.ps1                      # lets Jenkins deploy to Minikube or Docker Desktop Kubernetes
 ```
 
-Add a Jenkins credential `dockerhub-creds` (Docker Hub user + access token) for the push stage.
+On Windows, `scripts/windows/2-start-local-devops.ps1` does all of this. Add a Jenkins credential `dockerhub-creds` (Docker Hub user + access token) to enable the Docker Hub push; without it the stage is skipped.
 
 ## 6. Automated UI tests
 
@@ -139,7 +149,7 @@ Details in [`tests/README.md`](tests/README.md).
 
 ## 7. Monitoring and alerts
 
-Monitoring runs **separately from CI/CD**: on its own EC2 server on AWS, and in its own `monitoring` namespace on Minikube.
+Monitoring runs **separately from CI/CD**: on its own EC2 server on AWS, and in its own `monitoring` namespace on the local Kubernetes cluster.
 
 - **Prometheus** scrapes backend `/metrics` (request count, response time, DB status), node_exporter (CPU, memory, disk) and cAdvisor (container health).
 - **Grafana** dashboard `Hackathon App: Overview` (`monitoring/grafana/dashboards/`) is provisioned from code and opens without login (read-only).
