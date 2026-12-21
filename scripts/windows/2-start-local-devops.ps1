@@ -77,7 +77,7 @@ Step "Module 3: starting Minikube"
 minikube status *> $null
 if ($LASTEXITCODE -ne 0) {
     minikube delete 2>$null
-    minikube start --driver=docker --cpus=4 --memory=8g --disk-size=20g
+    minikube start --driver=docker --cpus=4 --memory=8g --disk-size=20g --alsologtostderr -v=1 2> (Join-Path $work "logs\minikube-start.log")
 }
 minikube addons enable metrics-server
 kubectl get nodes
