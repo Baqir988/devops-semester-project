@@ -11,7 +11,10 @@ $work = Split-Path -Parent $root                                   # D:\DevOps S
 $log  = Join-Path $work "logs\2-start-local-devops.log"
 New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null
 Start-Transcript -Path $log -Force | Out-Null
-$env:Path = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User")
+$sys = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\Wbem;$env:SystemRoot\System32\WindowsPowerShell\v1.0;$env:SystemRoot\System32\OpenSSH"
+# Always keep System32 first: minikube calls icacls.exe (kubernetes/minikube#18725)
+function Reset-Path { $env:Path = $sys + ";" + [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User") }
+Reset-Path
 # Minikube's cluster disk lives inside Docker (already on D:). Its small home folder (~1 GB)
 # stays in the default place: Windows refused to set SSH-key permissions under D:\DevTools\minikube.
 if (Test-Path "D:\DevTools\minikube\profiles\minikube") {
@@ -30,7 +33,7 @@ foreach ($t in @(@{ cmd = "kubectl"; id = "Kubernetes.kubectl" }, @{ cmd = "helm
         winget install --id $t.id -e --silent --scope user --accept-package-agreements --accept-source-agreements
     }
 }
-$env:Path = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User")
+Reset-Path
 # Docker Desktop ships kubectl too; use it if winget's copy is not on PATH yet
 if (-not (Get-Command kubectl -ErrorAction SilentlyContinue)) {
     $env:Path += ";D:\DevTools\DockerDesktop\resources\bin;C:\Program Files\Docker\Docker\resources\bin"
