@@ -73,22 +73,38 @@ for ($i = 1; $i -le 3; $i++) {
 }
 docker compose ps
 
-Step "Module 3: starting Minikube"
+Step "Module 3: starting Kubernetes (Minikube, or Docker Desktop Kubernetes as fallback)"
 minikube status *> $null
 if ($LASTEXITCODE -ne 0) {
     minikube delete 2>$null
     $mkLog = Join-Path $work "logs\minikube-start.log"
     minikube start --driver=docker --cpus=4 --memory=8g --disk-size=20g --alsologtostderr -v=1 2> $mkLog
 }
-minikube addons enable metrics-server
+minikube status *> $null
+$useMinikube = ($LASTEXITCODE -eq 0)
+if ($useMinikube) {
+    minikube addons enable metrics-server
+} else {
+    Write-Host "Minikube could not start on this PC; using Docker Desktop's built-in Kubernetes instead." -ForegroundColor Yellow
+    kubectl config use-context docker-desktop
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Turn on Kubernetes: Docker Desktop > Settings > Kubernetes > Enable Kubernetes > Apply, then run this script again." -ForegroundColor Red
+        Stop-Transcript | Out-Null; Read-Host "Press Enter to close"; exit 1
+    }
+    # metrics-server is needed by the HorizontalPodAutoscaler
+    kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+    kubectl patch deployment metrics-server -n kube-system --type=json -p '[{\"op\":\"add\",\"path\":\"/spec/template/spec/containers/0/args/-\",\"value\":\"--kubelet-insecure-tls\"}]'
+}
 kubectl get nodes
 
-Step "Building the app images inside Minikube and deploying"
+Step "Deploying the app to Kubernetes"
 # Reuse the images docker compose just built
 docker tag hackathon-frontend:local bunnyistekken/hackathon-frontend:local
 docker tag hackathon-backend:local  bunnyistekken/hackathon-backend:local
-minikube image load bunnyistekken/hackathon-frontend:local
-minikube image load bunnyistekken/hackathon-backend:local
+if ($useMinikube) {
+    minikube image load bunnyistekken/hackathon-frontend:local
+    minikube image load bunnyistekken/hackathon-backend:local
+}
 $tmp = Join-Path $env:TEMP "k8s-deploy"
 Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 Copy-Item -Recurse k8s $tmp
@@ -130,7 +146,7 @@ Set-Location (Join-Path $root "jenkins")
 docker compose up -d --build --force-recreate
 for ($i = 0; $i -lt 60; $i++) { try { Invoke-WebRequest -UseBasicParsing http://localhost:8080/login -TimeoutSec 5 | Out-Null; break } catch { Start-Sleep 5 } }
 docker exec jenkins bootstrap-sonar.sh
-& .\connect-minikube.ps1
+& .\connect-k8s.ps1
 Set-Location $root
 
 Step "Port-forwards for the browser (kept open in the background)"

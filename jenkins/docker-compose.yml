@@ -16,7 +16,7 @@ services:
     volumes:
       - jenkins_home:/var/jenkins_home
       - /var/run/docker.sock:/var/run/docker.sock
-    networks: [devops, minikube]
+    networks: [devops]
 
   sonarqube:
     image: sonarqube:community
@@ -39,5 +39,3 @@ volumes:
 networks:
   devops:
     name: devops
-  minikube:
-    external: true      # created by "minikube start --driver=docker"

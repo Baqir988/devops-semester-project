@@ -125,10 +125,13 @@ pipeline {
             steps {
                 sh '''
                     kubectl cluster-info
-                    # Copy the new images straight into Minikube's container runtime
-                    for img in $FRONTEND_IMAGE $BACKEND_IMAGE; do
-                        docker save $img:$IMAGE_TAG | docker exec -i minikube docker load
-                    done
+                    # Minikube has its own image store: copy the new images in.
+                    # Docker Desktop Kubernetes shares Docker's images, so nothing to copy.
+                    if docker ps --format '{{.Names}}' | grep -qx minikube; then
+                        for img in $FRONTEND_IMAGE $BACKEND_IMAGE; do
+                            docker save $img:$IMAGE_TAG | docker exec -i minikube docker load
+                        done
+                    fi
                     rm -rf k8s-deploy && cp -r k8s k8s-deploy
                     sed -i "s|IMAGE_TAG|$IMAGE_TAG|g; s|bunnyistekken|$DOCKERHUB_USER|g; s|imagePullPolicy: Always|imagePullPolicy: IfNotPresent|" k8s-deploy/*.yaml
                     kubectl apply -k k8s-deploy
