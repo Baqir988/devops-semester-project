@@ -13,7 +13,7 @@ RUN npm ci --omit=dev
 FROM node:22-alpine
 
 # Install dumb-init for proper PID 1 signal handling
-RUN apk upgrade --no-cache && apk add --no-cache dumb-init && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+RUN for i in 1 2 3; do apk upgrade --no-cache && apk add --no-cache dumb-init && break; sleep 10; done && command -v dumb-init && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 # Create non-root user
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup

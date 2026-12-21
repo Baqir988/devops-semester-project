@@ -18,15 +18,12 @@ wsl --update 2>$null
 # C: is small on this PC, so Docker Desktop and all its images/containers go to D:
 $dockerDir  = "D:\DevTools\DockerDesktop"
 $dockerData = "D:\DevTools\DockerData"
-$minikube   = "D:\DevTools\minikube"
-New-Item -ItemType Directory -Force $dockerDir, $dockerData, $minikube | Out-Null
+New-Item -ItemType Directory -Force $dockerDir, $dockerData | Out-Null
 
 Write-Host "== Installing Docker Desktop to $dockerDir (data in $dockerData)" -ForegroundColor Cyan
 winget install --id Docker.DockerDesktop -e --silent --accept-package-agreements --accept-source-agreements `
     --override "install --quiet --accept-license --installation-dir=$dockerDir --wsl-default-data-root=$dockerData"
 
-# Minikube keeps its cluster in MINIKUBE_HOME, so put it on D: as well
-[Environment]::SetEnvironmentVariable("MINIKUBE_HOME", $minikube, "User")
 
 $tools = @(
     @{ id = "Kubernetes.minikube";  name = "Minikube" },
