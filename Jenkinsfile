@@ -40,6 +40,8 @@ pipeline {
                 sh '''
                     set +x   # never print the token in the build log
                     export SONAR_TOKEN=$(cat /var/jenkins_home/secrets/sonar-token)
+                    # project quality gate: fail on high/critical bugs or vulnerabilities and >3% duplication
+                    SONAR_ADMIN_AUTH="admin:$(cat /var/jenkins_home/secrets/sonar-admin-password)" ./scripts/sonar-quality-gate.sh
                     set -x
                     # the scanner container runs as a normal user: give it writable cache/work folders
                     mkdir -p .sonar .scannerwork && chmod 777 .sonar .scannerwork

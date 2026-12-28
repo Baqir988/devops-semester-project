@@ -67,5 +67,5 @@ initPage('judging', async () => {
   updateTotal();
   document.getElementById('score-form').addEventListener('submit', submitScore);
   try { await loadTeamOptions(); } catch (err) { toast(err.message, 'error'); }
-  loadScores();
+  void loadScores();
 });

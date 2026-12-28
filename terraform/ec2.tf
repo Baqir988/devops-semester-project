@@ -57,6 +57,11 @@ resource "aws_instance" "app" {
   }
 
   tags = { Name = "${var.project}-app", Role = "app" }
+
+  # A newer Ubuntu image must not replace a running server; Ansible keeps it patched
+  lifecycle {
+    ignore_changes = [ami]
+  }
 }
 
 resource "aws_instance" "monitoring" {
@@ -78,6 +83,11 @@ resource "aws_instance" "monitoring" {
   }
 
   tags = { Name = "${var.project}-monitoring", Role = "monitoring" }
+
+  # A newer Ubuntu image must not replace a running server; Ansible keeps it patched
+  lifecycle {
+    ignore_changes = [ami]
+  }
 }
 
 # ── Ansible inventory written from the real IPs ───────────────────────────────

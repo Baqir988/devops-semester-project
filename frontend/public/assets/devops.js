@@ -17,7 +17,7 @@ function describeHost() {
     if (location.port === '8081') return 'My PC: Docker Compose, port 8081';
     return `My PC, port ${location.port || 80}`;
   }
-  if (host === '3.27.213.250') return 'AWS EC2 app server (Docker Compose)';
+  if (host === '3.27.213.250') return 'AWS EC2 app server (Docker Compose)'; // NOSONAR: the app server's public IP, only used as a label
   return host;
 }
 
@@ -59,5 +59,5 @@ initPage('devops', () => {
   renderLinks('links-local', LINKS.local);
   renderLinks('links-aws', LINKS.aws);
   document.getElementById('refresh-info').addEventListener('click', loadInfo);
-  loadInfo();
+  void loadInfo();
 });

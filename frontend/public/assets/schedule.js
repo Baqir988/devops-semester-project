@@ -44,7 +44,7 @@ async function addItem(e) {
     await api('/schedule', { method: 'POST', body });
     toast(`🗓️ "${body.title}" added to the schedule`);
     e.target.reset();
-    loadSchedule();
+    void loadSchedule();
   } catch (err) {
     toast(`❌ ${err.message}`, 'error');
   }
@@ -60,7 +60,7 @@ async function postAnnouncement(e) {
     await api('/announcements', { method: 'POST', body });
     toast('📣 Announcement posted');
     e.target.reset();
-    loadAnnouncements();
+    void loadAnnouncements();
   } catch (err) {
     toast(`❌ ${err.message}`, 'error');
   }
@@ -71,7 +71,7 @@ async function removeEntry(path, reload) {
   try {
     await api(path, { method: 'DELETE' });
     toast('Removed');
-    reload();
+    await reload();
   } catch (err) {
     toast(`❌ ${err.message}`, 'error');
   }
@@ -83,9 +83,9 @@ initPage('schedule', () => {
   document.body.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;
-    if (btn.dataset.action === 'delete-item') removeEntry(`/schedule/${btn.dataset.id}`, loadSchedule);
-    if (btn.dataset.action === 'delete-announcement') removeEntry(`/announcements/${btn.dataset.id}`, loadAnnouncements);
+    if (btn.dataset.action === 'delete-item') void removeEntry(`/schedule/${btn.dataset.id}`, loadSchedule);
+    if (btn.dataset.action === 'delete-announcement') void removeEntry(`/announcements/${btn.dataset.id}`, loadAnnouncements);
   });
-  loadSchedule();
-  loadAnnouncements();
+  void loadSchedule();
+  void loadAnnouncements();
 });

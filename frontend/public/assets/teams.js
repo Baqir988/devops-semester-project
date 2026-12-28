@@ -130,7 +130,7 @@ initPage('teams', async () => {
     if (!btn) return;
     const id = Number(btn.dataset.id);
     if (btn.dataset.action === 'edit') openEdit(id);
-    if (btn.dataset.action === 'delete') deleteTeam(id);
+    if (btn.dataset.action === 'delete') void deleteTeam(id);
   });
-  loadTeams();
+  void loadTeams();
 });

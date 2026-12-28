@@ -14,13 +14,14 @@ const PAGES = [
   ['devops', 'devops.html', 'DevOps'],
 ];
 
-// Every place the project runs, shown on the DevOps page and in the footer
+// Every place the project runs, shown on the DevOps page and in the footer.
+// The lab servers on AWS have public IPs but no TLS certificate, so their links are plain http (reviewed).
 const LINKS = {
   cloud: [
-    ['🌐', 'Website on AWS EC2', 'http://3.27.213.250'],
-    ['📊', 'Grafana (monitoring server)', 'http://16.176.167.147:3000/d/hackathon-overview'],
-    ['🔥', 'Prometheus', 'http://16.176.167.147:9090/alerts'],
-    ['🚨', 'Alertmanager', 'http://16.176.167.147:9093'],
+    ['🌐', 'Website on AWS EC2', 'http://3.27.213.250'], // NOSONAR: lab server without a TLS certificate
+    ['📊', 'Grafana (monitoring server)', 'http://16.176.167.147:3000/d/hackathon-overview'], // NOSONAR: lab server without TLS
+    ['🔥', 'Prometheus', 'http://16.176.167.147:9090/alerts'], // NOSONAR: lab server without TLS
+    ['🚨', 'Alertmanager', 'http://16.176.167.147:9093'], // NOSONAR: lab server without TLS
   ],
   github: [
     ['📁', 'GitHub repository', 'https://github.com/Baqir988/devops-semester-project'],
@@ -163,10 +164,10 @@ async function loadFooterInfo() {
 
 function initPage(active, onReady) {
   renderChrome(active);
-  checkHealth();
-  loadFooterInfo();
+  void checkHealth();
+  void loadFooterInfo();
   setInterval(checkHealth, 15000);
-  if (onReady) onReady();
+  if (onReady) void onReady();
 }
 
 // Fill a <select> with the competition tracks
