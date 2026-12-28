@@ -30,6 +30,8 @@ services:
   backend:
     build:
       context: ./backend
+      args:
+        APP_VERSION: ${IMAGE_TAG:-local}
     image: ${BACKEND_IMAGE:-hackathon-backend}:${IMAGE_TAG:-local}
     restart: unless-stopped
     environment:
