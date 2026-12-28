@@ -1,4 +1,4 @@
-# ─── Frontend: static SPA served by Nginx ─────────────────────────────────────
+# ─── Frontend: 6-page static site (Dashboard, Teams, Judging, Leaderboard, Schedule, DevOps) served by Nginx ─────────────────────────────────────
 # Built on Alpine's own nginx package, which gets security fixes faster than
 # the nginx:alpine image (Trivy found CRITICAL CVEs in nginx:1.28-alpine).
 FROM alpine:3.23
@@ -19,7 +19,7 @@ ENV BACKEND_HOST=backend \
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY templates/ /etc/nginx/templates/
 COPY docker-entrypoint.sh /docker-entrypoint.sh
-COPY index.html /usr/share/nginx/html/index.html
+COPY public/ /usr/share/nginx/html/
 RUN chmod +x /docker-entrypoint.sh
 
 EXPOSE 80

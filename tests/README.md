@@ -2,9 +2,9 @@
 
 | Folder | Tool | What it checks |
 |---|---|---|
-| `playwright/` | Playwright (JS) | Main suite, runs in CI: page loads, register team, list, duplicate check, delete, `/metrics` |
-| `selenium/` | Selenium + pytest | Register a team and see it in the list (runs in CI) |
-| `pylenium/` | Pylenium | Same flow written with Pylenium (run locally) |
+| `playwright/` | Playwright (JS) | Main suite (11 tests), runs in GitHub Actions and Jenkins: dashboard and menu, register, duplicate check, search and filter, edit, delete, judging + leaderboard, schedule + announcements, DevOps page, `/metrics` |
+| `selenium/` | Selenium + pytest | Dashboard health and menu, register a team on the Teams page, DevOps page links (runs in GitHub Actions) |
+| `pylenium/` | Pylenium | Register a team and open the leaderboard (runs in GitHub Actions) |
 
 Start the app first (`docker compose up -d --build`), then:
 

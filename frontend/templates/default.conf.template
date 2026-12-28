@@ -24,8 +24,9 @@ server {
         return 200 "ok\n";
     }
 
-    # Serve static files
+    # Serve the pages and assets; browsers re-check them so a new deploy shows at once
     location / {
+        expires -1;
         try_files $uri $uri/ /index.html;
     }
 
@@ -33,4 +34,6 @@ server {
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    # Only the app's own scripts may run (no inline or third-party JavaScript)
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'" always;
 }

@@ -34,7 +34,10 @@ USER appuser
 
 EXPOSE 5000
 
-ENV NODE_ENV=production
+# Build number from the CI/CD pipeline, shown on the DevOps page and in /api/info
+ARG APP_VERSION=dev
+ENV NODE_ENV=production \
+    APP_VERSION=${APP_VERSION}
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=5 \
   CMD wget -qO- http://127.0.0.1:5000/api/health || exit 1

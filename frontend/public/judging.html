@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Judges score each team on innovation, technical depth and presentation" />
+  <title>Judging · Hackathon Event Management System</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%9A%80%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <div id="app-header"></div>
+  <main class="container">
+    <div class="page-head">
+      <h1>Judging</h1>
+      <p>Judges score each team from 1 to 10 on three criteria. Each judge can score a team once, and the totals feed the leaderboard.</p>
+    </div>
+    <div class="grid-2">
+      <section class="card">
+        <div class="card-title"><span class="icon">⚖️</span>Score a team</div>
+        <form id="score-form" autocomplete="off">
+          <div class="form-group">
+            <label for="score-team">Team</label>
+            <select id="score-team" required></select>
+          </div>
+          <div class="form-group">
+            <label for="judge-name">Judge name</label>
+            <input type="text" id="judge-name" required maxlength="100" placeholder="e.g. Dr. Khan" />
+          </div>
+          <div class="score-slider">
+            <div class="row"><label for="innovation">Innovation</label><output id="innovation-out">5</output></div>
+            <input type="range" id="innovation" min="1" max="10" value="5" />
+          </div>
+          <div class="score-slider">
+            <div class="row"><label for="technical">Technical depth</label><output id="technical-out">5</output></div>
+            <input type="range" id="technical" min="1" max="10" value="5" />
+          </div>
+          <div class="score-slider">
+            <div class="row"><label for="presentation">Presentation</label><output id="presentation-out">5</output></div>
+            <input type="range" id="presentation" min="1" max="10" value="5" />
+          </div>
+          <div class="total-box"><span class="muted">Total score</span><b><span id="score-total">15</span> / 30</b></div>
+          <div class="form-group">
+            <label for="score-comment">Comment (optional)</label>
+            <textarea id="score-comment" maxlength="500" placeholder="What stood out?"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary" id="score-submit">Submit score</button>
+        </form>
+      </section>
+      <section class="card">
+        <div class="card-title"><span class="icon">🧾</span>Latest scores</div>
+        <div class="table-wrap">
+          <table id="scores-table">
+            <thead><tr><th>Team</th><th>Judge</th><th class="num">Innov.</th><th class="num">Tech.</th><th class="num">Pres.</th><th class="num">Total</th></tr></thead>
+            <tbody id="scores-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+  <div id="app-footer"></div>
+  <script src="assets/app.js"></script>
+  <script src="assets/judging.js"></script>
+</body>
+</html>

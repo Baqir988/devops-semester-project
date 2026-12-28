@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Hackathon dashboard: teams, scores, schedule and announcements" />
+  <title>Dashboard · Hackathon Event Management System</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%9A%80%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <div id="app-header"></div>
+  <main class="container">
+    <section class="hero">
+      <h1>🚀 HackFest 2027</h1>
+      <p>Register your team, get scored by the judges and climb the leaderboard. Everything on this page comes live from the
+        Node.js API and the MySQL database.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary btn-inline" href="teams.html">Register a team</a>
+        <a class="btn btn-ghost" href="leaderboard.html">View leaderboard</a>
+        <a class="btn btn-ghost" href="schedule.html">Event schedule</a>
+      </div>
+      <div class="countdown" id="countdown" aria-label="Time until the event starts"></div>
+    </section>
+
+    <section class="stats" aria-label="Event numbers">
+      <div class="stat"><div class="stat-value" id="stat-teams">0</div><div class="stat-label">Teams registered</div></div>
+      <div class="stat"><div class="stat-value" id="stat-members">0</div><div class="stat-label">Participants</div></div>
+      <div class="stat"><div class="stat-value" id="stat-scores">0</div><div class="stat-label">Judge scores</div></div>
+      <div class="stat"><div class="stat-value" id="stat-avg">0</div><div class="stat-label">Average score / 30</div></div>
+    </section>
+
+    <div class="grid-2-even">
+      <section class="card">
+        <div class="card-title"><span class="icon">🏆</span>Top teams<span class="spacer"></span><a class="small" href="leaderboard.html">Full leaderboard →</a></div>
+        <div id="top-teams"></div>
+      </section>
+      <section class="card">
+        <div class="card-title"><span class="icon">🧭</span>Teams by track</div>
+        <div id="track-chart"></div>
+      </section>
+      <section class="card">
+        <div class="card-title"><span class="icon">🗓️</span>Coming up<span class="spacer"></span><a class="small" href="schedule.html">Full schedule →</a></div>
+        <div id="next-events" class="timeline"></div>
+      </section>
+      <section class="card">
+        <div class="card-title"><span class="icon">📣</span>Announcements</div>
+        <div id="latest-announcements"></div>
+      </section>
+    </div>
+
+    <section class="card" style="margin-top:1.6rem">
+      <div class="card-title"><span class="icon">👥</span>Recently registered<span class="spacer"></span><a class="small" href="teams.html">All teams →</a></div>
+      <div id="recent-teams" class="teams-list"></div>
+    </section>
+  </main>
+  <div id="app-footer"></div>
+  <script src="assets/app.js"></script>
+  <script src="assets/dashboard.js"></script>
+</body>
+</html>
