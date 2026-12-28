@@ -18,7 +18,7 @@ const DEFAULT_TRACK = 'Open Innovation';
 // ─── Middleware ───────────────────────────────────────────────────────────────
 // No CORS: Nginx serves the pages and proxies /api from the same origin
 app.use(express.json({ limit: '20kb' }));
-// Live data: never let the browser reuse an old API answer (the dashboard showed stale counts)
+// Live data: the browser should never reuse an old API answer
 app.use('/api', (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
