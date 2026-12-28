@@ -75,6 +75,7 @@ jobs:
       - name: Create a one-time analysis token
         run: |
           NEWPASS="$(openssl rand -hex 12)Aa1!"
+          echo "::add-mask::$NEWPASS"
           curl -sf -u admin:admin -X POST "http://localhost:9000/api/users/change_password" \
                --data-urlencode "login=admin" --data-urlencode "previousPassword=admin" \
                --data-urlencode "password=$NEWPASS" || NEWPASS=admin
@@ -82,6 +83,8 @@ jobs:
                -d "name=ci-${{ github.run_id }}" -d "type=GLOBAL_ANALYSIS_TOKEN" | jq -r .token)
           echo "::add-mask::$TOKEN"
           echo "SONAR_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+          # same quality gate as Jenkins: fail on high/critical bugs or vulnerabilities and >3% duplication
+          SONAR_HOST_URL=http://localhost:9000 SONAR_ADMIN_AUTH="admin:$NEWPASS" ./scripts/sonar-quality-gate.sh
       - name: Run sonar-scanner
         run: |
           mkdir -p .scannerwork .sonar && chmod 777 .scannerwork .sonar
