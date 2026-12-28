@@ -3,7 +3,6 @@
 const os      = require('os');
 const express = require('express');
 const mysql   = require('mysql2/promise');
-const cors    = require('cors');
 const client  = require('prom-client');
 
 const app  = express();
@@ -17,7 +16,7 @@ const TRACKS = ['AI & Machine Learning', 'Web Development', 'Mobile Apps', 'Clou
 const DEFAULT_TRACK = 'Open Innovation';
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
-app.use(cors());
+// No CORS: Nginx serves the pages and proxies /api from the same origin
 app.use(express.json({ limit: '20kb' }));
 app.use(express.urlencoded({ extended: true, limit: '20kb' }));
 
@@ -530,9 +529,13 @@ app.use((err, _req, res, _next) => {
 });
 
 // ─── Start ────────────────────────────────────────────────────────────────────
-(async () => {
-  await initDB();
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`[API] Hackathon backend ${APP_VERSION} listening on port ${PORT}`);
+initDB()
+  .then(() => {
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`[API] Hackathon backend ${APP_VERSION} listening on port ${PORT}`);
+    });
+  })
+  .catch((err) => {
+    console.error('[API] Failed to start:', err);
+    process.exit(1);
   });
-})();

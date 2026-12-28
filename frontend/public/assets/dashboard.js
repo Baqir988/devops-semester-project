@@ -75,6 +75,6 @@ async function loadDashboard() {
 initPage('dashboard', () => {
   renderCountdown();
   setInterval(renderCountdown, 1000);
-  loadDashboard();
+  void loadDashboard();
   setInterval(loadDashboard, 30000);
 });

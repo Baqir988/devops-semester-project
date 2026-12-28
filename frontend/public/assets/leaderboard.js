@@ -41,6 +41,6 @@ initPage('leaderboard', async () => {
   const select = document.getElementById('leaderboard-track');
   await fillTracks(select, { includeAll: true }).catch(() => {});
   select.addEventListener('change', renderTable);
-  loadBoard();
+  void loadBoard();
   setInterval(loadBoard, 20000);
 });
