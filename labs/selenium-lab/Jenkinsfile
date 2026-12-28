@@ -1,0 +1,58 @@
+// Selenium lab (Baqir Rashid, FA23-BCS-153): Jenkins on an EC2 server builds the 3-tier
+// Hackathon app, deploys it with Docker Compose on port 80 and runs Selenium tests against it.
+pipeline {
+    agent any
+    options {
+        timestamps()
+        timeout(time: 30, unit: 'MINUTES')
+        disableConcurrentBuilds()
+    }
+    environment {
+        COMPOSE   = 'docker compose -p hackathon-lab -f docker-compose.yml -f labs/selenium-lab/docker-compose.lab.yml'
+        IMAGE_TAG = "lab-${BUILD_NUMBER}"
+        BASE_URL  = 'http://localhost'
+    }
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+                sh 'git log --oneline -1'
+            }
+        }
+        stage('Build Images') {
+            steps {
+                sh '$COMPOSE build'
+                sh 'docker images | grep hackathon'
+            }
+        }
+        stage('Deploy') {
+            steps {
+                sh '$COMPOSE up -d'
+                sh '$COMPOSE ps'
+            }
+        }
+        stage('Wait for App') {
+            steps {
+                sh '''
+                    for i in $(seq 1 40); do
+                        curl -fsS "$BASE_URL/api/health" && exit 0
+                        sleep 3
+                    done
+                    echo "The app did not become healthy"; exit 1
+                '''
+            }
+        }
+        stage('Selenium Tests') {
+            steps {
+                sh '/opt/selenium-venv/bin/pytest tests/selenium -v --junitxml=selenium-results.xml'
+            }
+            post {
+                always { junit 'selenium-results.xml' }
+            }
+        }
+    }
+    post {
+        always { sh '$COMPOSE ps' }
+        success { echo "Build #${BUILD_NUMBER} deployed and tested: open http://<server-ip>/" }
+    }
+}

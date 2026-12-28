@@ -1,0 +1,9 @@
+# Lab server: the website on port 80; the API and database are only reachable inside Docker
+services:
+  frontend:
+    ports: !override
+      - "80:80"
+  backend:
+    ports: !reset []
+  mysql:
+    ports: !reset []
