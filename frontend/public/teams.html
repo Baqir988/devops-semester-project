@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Register, search, edit and delete hackathon teams" />
+  <title>Teams · Hackathon Event Management System</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%9A%80%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <div id="app-header"></div>
+  <main class="container">
+    <div class="page-head">
+      <h1>Teams</h1>
+      <p>Register a team, pick a track, and search, edit or remove teams. Data is saved in MySQL through the Node.js API.</p>
+    </div>
+    <div class="grid-2">
+      <section class="card">
+        <div class="card-title"><span class="icon">📝</span>Register your team</div>
+        <form id="register-form" autocomplete="off">
+          <div class="form-group">
+            <label for="team-name">Team name</label>
+            <input type="text" id="team-name" name="team_name" placeholder="e.g. Code Ninjas" required maxlength="100" />
+          </div>
+          <div class="form-group">
+            <label for="members">Team members (comma separated)</label>
+            <input type="text" id="members" name="members" placeholder="e.g. Alice, Bob, Charlie" required maxlength="500" />
+          </div>
+          <div class="form-group">
+            <label for="track">Track</label>
+            <select id="track" name="track"></select>
+          </div>
+          <div class="form-group">
+            <label for="project-idea">Project idea</label>
+            <textarea id="project-idea" name="project_idea" placeholder="Describe your project idea..." required maxlength="1000"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary" id="submit-btn"><span id="submit-text">Register Team</span></button>
+        </form>
+      </section>
+      <section class="card">
+        <div class="card-title"><span class="icon">👥</span>Registered teams<span class="spacer"></span><span class="badge" id="team-count-badge">0 teams</span></div>
+        <div class="toolbar">
+          <input type="search" id="search" placeholder="Search by team, member or idea..." aria-label="Search teams" />
+          <select id="track-filter" aria-label="Filter by track"></select>
+        </div>
+        <div id="teams-container" class="teams-list"></div>
+      </section>
+    </div>
+
+    <dialog id="edit-dialog">
+      <form id="edit-form" method="dialog" autocomplete="off">
+        <div class="card-title"><span class="icon">✏️</span>Edit team</div>
+        <input type="hidden" id="edit-id" />
+        <div class="form-group"><label for="edit-name">Team name</label><input type="text" id="edit-name" required maxlength="100" /></div>
+        <div class="form-group"><label for="edit-members">Team members</label><input type="text" id="edit-members" required maxlength="500" /></div>
+        <div class="form-group"><label for="edit-track">Track</label><select id="edit-track"></select></div>
+        <div class="form-group"><label for="edit-idea">Project idea</label><textarea id="edit-idea" required maxlength="1000"></textarea></div>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-ghost" id="edit-cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-inline" id="edit-save">Save changes</button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+  <div id="app-footer"></div>
+  <script src="assets/app.js"></script>
+  <script src="assets/teams.js"></script>
+</body>
+</html>

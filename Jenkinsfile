@@ -59,7 +59,7 @@ pipeline {
             steps {
                 sh '''
                     docker build -t $FRONTEND_IMAGE:$IMAGE_TAG -t $FRONTEND_IMAGE:latest ./frontend
-                    docker build -t $BACKEND_IMAGE:$IMAGE_TAG  -t $BACKEND_IMAGE:latest  ./backend
+                    docker build --build-arg APP_VERSION=jenkins-$IMAGE_TAG -t $BACKEND_IMAGE:$IMAGE_TAG -t $BACKEND_IMAGE:latest ./backend
                     docker images | grep hackathon
                 '''
             }

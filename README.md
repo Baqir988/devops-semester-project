@@ -23,11 +23,34 @@ CI/CD, automated UI testing, security scanning and monitoring.
 
 | Tier | Technology | Container | Port |
 |---|---|---|---|
-| Presentation | HTML/CSS/JS served by Nginx (Alpine) | `hackathon-frontend` | 80 (8081 locally) |
+| Presentation | 6 HTML/CSS/JS pages served by Nginx (Alpine), with a strict Content-Security-Policy | `hackathon-frontend` | 80 (8081 locally) |
 | Application | Node.js 22 + Express REST API, Prometheus metrics | `hackathon-backend` | 5000 |
-| Data | MySQL 8.4 with a persistent volume | `mysql` | 3306 |
+| Data | MySQL 8.4 (tables: teams, scores, schedule_items, announcements) with a persistent volume | `mysql` | 3306 |
 
-API: `GET /api/health`, `GET /api/teams`, `POST /api/teams`, `DELETE /api/teams/:id`, `GET /metrics` (Prometheus).
+**Pages**
+
+| Page | What it does |
+|---|---|
+| Dashboard (`/`) | Countdown to the event, live numbers, top teams, teams per track, next events, announcements |
+| Teams (`/teams.html`) | Register a team with a track, search and filter, edit, delete |
+| Judging (`/judging.html`) | Judges score a team 1–10 on innovation, technical depth and presentation (one score per judge per team) |
+| Leaderboard (`/leaderboard.html`) | Podium and full ranking by average score out of 30, filter by track |
+| Schedule (`/schedule.html`) | Event timeline and announcements; organisers add and remove items |
+| DevOps (`/devops.html`) | Live status of the 3 tiers, build version, which container or pod answered, links to Jenkins, SonarQube, Grafana, Prometheus, GitHub and AWS |
+
+**API**
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/health`, `/api/info`, `/api/stats`, `/api/tracks` | health check, version and host, dashboard numbers, track list |
+| GET, POST | `/api/teams` (`?search=&track=`) | list and register teams |
+| GET, PUT, DELETE | `/api/teams/:id` | one team with its scores, edit, delete |
+| GET, POST | `/api/scores` | judge scores |
+| GET | `/api/leaderboard` | ranking |
+| GET, POST, DELETE | `/api/schedule`, `/api/announcements` | schedule and announcements |
+| GET | `/metrics` | Prometheus metrics, incl. `hackathon_teams_by_track`, `hackathon_scores_submitted`, `hackathon_average_score`, `hackathon_actions_total` |
+
+The backend creates and upgrades its tables on start, so an existing database from the first version keeps its teams.
 
 ### Run it locally
 

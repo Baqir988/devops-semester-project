@@ -148,6 +148,14 @@ jobs:
           pip install --quiet selenium pytest
           pytest tests/selenium -v --junitxml=tests/selenium-results.xml
 
+      - name: Pylenium UI tests
+        working-directory: tests/pylenium
+        env:
+          BASE_URL: http://localhost:8081
+        run: |
+          pip install --quiet pyleniumio
+          pytest -v --junitxml=../pylenium-results.xml
+
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -157,6 +165,7 @@ jobs:
             tests/playwright/playwright-report/
             tests/playwright/results/
             tests/selenium-results.xml
+            tests/pylenium-results.xml
 
       - name: Trivy image scan (report)
         if: always()
