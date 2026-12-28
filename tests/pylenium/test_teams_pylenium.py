@@ -11,7 +11,7 @@ def test_register_with_pylenium(py):
     py.get("#track").should().contain_text("Mobile Apps")
     py.get("#team-name").type(name)
     py.get("#members").type("Bilal, Fatima")
-    py.get("#track").select("Mobile Apps")
+    py.get("#track").select_by_text("Mobile Apps")
     py.get("#project-idea").type("Campus lost-and-found app")
     py.get("#submit-btn").click()
     assert py.contains(name).should().be_visible()
