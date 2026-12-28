@@ -36,6 +36,12 @@ for pair in "software_quality_reliability_rating reliability_rating" "software_q
 done
 case " $EXISTING " in *" new_duplicated_lines_density "*) ;; *) add_condition new_duplicated_lines_density 3 ;; esac
 
+# SonarQube copies its default "Clean as you code" rules into a new gate; remove the ones
+# this project does not use (unit-test coverage, zero new issues of any size, hotspot review)
+curl -fsS -u "$AUTH" -G "$HOST/api/qualitygates/show" --data-urlencode "name=$GATE" \
+  | jq -r '.conditions[] | select(.metric == "new_coverage" or .metric == "new_violations" or .metric == "new_security_hotspots_reviewed") | .id' \
+  | while read -r id; do post qualitygates/delete_condition -d "id=$id" > /dev/null; done
+
 post qualitygates/set_as_default --data-urlencode "name=$GATE" > /dev/null
 echo "Quality gate \"$GATE\" is the default:"
 curl -fsS -u "$AUTH" -G "$HOST/api/qualitygates/show" --data-urlencode "name=$GATE" \
