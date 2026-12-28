@@ -27,9 +27,16 @@ data "aws_ec2_managed_prefix_list" "instance_connect" {
   name = "com.amazonaws.ap-southeast-2.ec2-instance-connect"
 }
 
+# Key pair from the control machine's own public key (ssh-keygen on the control instance)
+resource "aws_key_pair" "lab_key" {
+  key_name   = "terraform-lab-key-baqir"
+  public_key = file(pathexpand("~/.ssh/id_ed25519.pub"))
+  tags       = { Owner = "Baqir Rashid FA23-BCS-153" }
+}
+
 resource "aws_security_group" "app_sg" {
   name        = "three-tier-app-sg-baqir"
-  description = "SSH from EC2 Instance Connect and HTTP for the three-tier app"
+  description = "SSH (Instance Connect and VPC) and HTTP for the three-tier app"
 
   ingress {
     description     = "SSH from EC2 Instance Connect"
@@ -37,6 +44,14 @@ resource "aws_security_group" "app_sg" {
     to_port         = 22
     protocol        = "tcp"
     prefix_list_ids = [data.aws_ec2_managed_prefix_list.instance_connect.id]
+  }
+
+  ingress {
+    description = "SSH from the Terraform control machine (inside the default VPC)"
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = ["172.31.0.0/16"]
   }
 
   ingress {
@@ -61,6 +76,7 @@ resource "aws_security_group" "app_sg" {
 resource "aws_instance" "app_server" {
   ami                    = data.aws_ami.ubuntu.id
   instance_type          = "t3.small"
+  key_name               = aws_key_pair.lab_key.key_name
   vpc_security_group_ids = [aws_security_group.app_sg.id]
 
   root_block_device {
@@ -81,6 +97,10 @@ resource "aws_instance" "app_server" {
 
 output "public_ip" {
   value = aws_instance.app_server.public_ip
+}
+
+output "private_ip" {
+  value = aws_instance.app_server.private_ip
 }
 
 output "website" {
