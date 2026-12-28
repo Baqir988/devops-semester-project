@@ -103,6 +103,11 @@ function animateNumber(id, target, decimals = 0) {
   if (!el) return;
   const start = Number(el.dataset.value || 0);
   el.dataset.value = target;
+  // Animation frames do not run in a background tab, so show the final number straight away there
+  if (document.hidden) {
+    el.textContent = Number(target).toFixed(decimals);
+    return;
+  }
   const steps = 20;
   let i = 0;
   const tick = () => {
